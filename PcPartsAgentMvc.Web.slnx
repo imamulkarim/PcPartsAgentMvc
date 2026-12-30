@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/.github/">
+    <File Path="copilot-instructions.md" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="architecture.md" />
+    <File Path="decisions.md" />
+    <File Path="plan.md" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="AGENTS.md" />
+    <File Path="CLAUDE.md" />
+    <File Path="HANDOFF.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/PcPartsAgentMvc.Web/PcPartsAgentMvc.Web.csproj" />
+  </Folder>
+</Solution>
