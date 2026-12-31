@@ -1,6 +1,24 @@
 # PcPartsAgentMvc
 
-A recruiter-facing .NET 10 MVC showcase for PostgreSQL-backed PC parts ordering, DB chat sessions, Microsoft Agent Framework (MAF), grounded PDF policy RAG, workflow guardrails, and single-node observability.
+## Project Summary
+
+PcPartsAgentMvc is a full-stack engineering sample that combines .NET 10 ASP.NET Core MVC with a PostgreSQL-backed PC-parts support platform and an AI support agent. It lets users browse seeded parts and orders, look up order status, check cancellation eligibility, prepare an order draft, ask questions about terms and conditions, and create an order only after explicit confirmation. The application keeps chat sessions and turns in the database and stores pending order state separately from message transcripts.
+
+The implemented LLM features use an OpenAI-compatible chat endpoint for orchestration: Microsoft Agent Framework (MAF) performs typed C# tool calling, `OrderSupportWorkflow` routes and guards multi-step branches, and server-side tools execute PostgreSQL lookups and server-calculated pricing/VAT logic. Retrieval-Augmented Generation (RAG) uses local 384-dimensional embeddings and PostgreSQL + `pgvector` vector search over section-aware chunks from `terms-and-conditions.pdf`. SSE streaming delivers assistant responses incrementally, while token budgets, output sanitization, structured logging, and PII-free Prometheus metrics keep the system operationally controlled.
+
+For readers familiar with Python AI frameworks, LangChain chains/tool bindings and RAG pipelines are represented here by MAF tools plus `IChatClient`, retrieval services, and the support workflow. LangGraph-style stateful branching is represented by `OrderSupportWorkflow`, persisted chat/session state, and explicit guards around order confirmation and policy answers.
+
+The architecture is also compatible with Microsoft Foundry as a model-hosting and enterprise deployment bridge: the app depends on an OpenAI-compatible endpoint and bounded typed tools rather than a provider-specific SDK embedded in business logic. That makes model hosting, evaluation, and deployment choices configurable while keeping order math, confirmation, and policy grounding in server-side C#.
+
+### Engineering Value
+
+- Reduces manual support work for order status, cancellation, policy, and catalog questions.
+- Keeps pricing and VAT deterministic by calculating totals on the server and requiring explicit confirmation before database writes.
+- Grounds refund, delivery, and cancellation answers in PDF sections and clean citations, reducing unsupported policy claims.
+- Separates session state from chat transcripts and tags retrieved policy context as `External` for prompt-injection safety.
+- Makes container operations observable through HTTP/AI Prometheus metrics and Grafana dashboards.
+
+**Key Learning:** [Microsoft Agent Framework documentation](https://learn.microsoft.com/en-us/agent-framework)
 
 ## Highlights
 
@@ -28,8 +46,6 @@ A recruiter-facing .NET 10 MVC showcase for PostgreSQL-backed PC parts ordering,
 The following captures are available in `docs/Screenshot/`.
 
 ### AI Overview
-
-![PcPartsAgentMvc AI support overview](docs/Screenshot/AI%20overview.png)
 
 The AI overview view showing the Compact SaaS chat workspace and support experience.
 
@@ -116,6 +132,16 @@ Validate Compose configuration without starting containers:
 ```powershell
 docker compose config
 ```
+
+## Documentation & Repo Hygiene Notes
+
+- `README.md` describes what the system does and how to run it.
+- `docs/architecture.md` describes how components interact and how data moves through the application.
+- `docs/decisions.md` records why key trade-offs and boundaries were selected.
+- `HANDOFF.md` records the current verified state and the next active step; update it by replacing relevant sections rather than appending logs.
+- Keep screenshots and demo assets limited to real files under `docs/Screenshot/`, and use exact case-sensitive filenames in Markdown links.
+- Document prerequisites, ports, environment variables, and verification commands clearly without embedding credentials.
+- Never commit `.env` files, connection-string passwords, API keys, runsettings credentials, or real secrets.
 
 ## Verification
 
