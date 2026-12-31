@@ -1,0 +1,396 @@
+Okay. The System I want to built will be following feature and the software main purpose is demonstration that I can do the use of
+LLM, RAG, Vector, Multistep work flow, etc. So that I can use it on my CV.
+
+1. An Item or product page will store the available Item of Computer parts, no Group sub Group, supplier. one table, pre seed data, It only show the list of Item. Don't want to perform CRUD operation right now.
+2. An Order page contain the information of order basic info, like Order No, Date, Customer, Total Amount, Dis Amount, Vat, Net Amount
+2.1 An Order detail table contain Item wise data
+2.2 from order page user can change the order status to New/Processing/Delivering/Complete
+2.3 Don't want to create a page to create a new order.
+
+3. Those data will be store in in memory database.
+4. A company terms condition, to cancel order, order process, refund process. delivery time etc will be stored as pdf, later this data will store as vector database.
+
+An Home page will be show the status wise order summary.
+Show the terms and condition pdf which is clickable and open in new tab.
+
+An in the bottom of the home page a chat screen will be show where, it contain
+left side chat session history so user can move to a previous session, or create a new chat session
+
+- user can ask AI agent to ask the status of a Order. 
+- user can as AI agent to terms condition of the any specific question.
+- user can as AI agent to create and order, where Agent will be ask for require information if user not provide to create an order.
+- user can ask AI agent to ask if the order is cancelable now, Agent will response based on terms condition. 
+
+### you should make an implementation plan use following feature of MAF
+- Basic Chat & Streaming
+- Agent
+- Skill
+- C# Function Tools
+- Chat History in Database
+- RAG
+- Vector Database for Company terms condition.
+- Multi step Work Flow
+- Pipeline Middleware
+	- Token limit check and show
+	- Logging
+	- Exception Handling
+- Necessary steps to secure the app
+	- Validate and Sanitize LLM output
+	- When user ask a question to get secure information of the app, the Agent should not disclosed it.
+	- When user want to create an order from chat, add the security steps
+
+This is the instruction for this project. so what you need to do verify my requirement and what I want to use from MAF, is there any changes need or it is good to go. you can also suggest some requirement specific feature modification or addition. after that you will be proceed to 
+a full plan or decision which will be used by GitHub copilot, codex, Claude agent free model can work. when one model free token is over i can switch to other. you must provide all the AGENTS.md, HANDOFF.md, CLAUDE.md, copilot-instructions.md, plan.md with content what should be inside. you also provide a full project structure and folder wise feature distribution. you must also add a instruction to AGENTS how what language feature or coding standard they will be use, so that all agent perform similar coding standard.
+
+====================================
+
+Adjustments Required Before Coding:
+1. In-Memory DB vs. "Chat History in Database : Lets stick to Database.
+Which vector store would be good ? SQL or PostgreSQL ?
+2.  PDF Ingestion for Vector RAG: Agree to use UglyToad.PdfPig
+3. Order Creation Security (Human-in-the-Loop): Agree 
+4. Prompt Injection & Secret Boundaries: Agree
+5. Skill & Workflow Scope: want to separate SKILL.md for MAF, from Coding Agents
+
+Additional:
+Another feature: 
+user can ask AI agent to ask if the order is cancelable now, Agent will response based on terms condition. 
+
+You provided some markdown files, I don't whether they need to be re-adjust based on the my response. Do if required. 
+
+=========================================
+
+I got puzzled which instruction set should I run
+1. "Give me a copy-pasteable first-agent prompt to scaffold Slice 1 in Visual Studio 2026 / CLI and update HANDOFF.md."
+2. "Give me a 3-line verification prompt to confirm Slice 1 matches docs/architecture.md before starting Slice 2."
+Which one should I follow to start
+
+========================================================
+
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 1 (the Single Next Step in HANDOFF.md):
+1. Check `git status` and keep changes strictly scoped to Slice 1.
+2. Scaffold the .NET 10 solution and projects via CLI (compatible with Visual Studio 2026):
+   - `PcPartsAgentMvc.slnx`
+   - `src/PcPartsAgentMvc.Web` (`net10.0` MVC)
+   - `tests/PcPartsAgentMvc.Tests` (xUnit or NUnit targeting `net10.0`)
+3. Add NuGet packages for Slice 1 persistence only (do NOT add `Microsoft.Agents.AI.*` or `SmartComponents.LocalEmbeddings` yet):
+   - `Npgsql.EntityFrameworkCore.PostgreSQL` (10.x for `net10.0`) + `Pgvector.EntityFrameworkCore`
+4. Create the minimal folder structure and Slice 1 code following AGENTS.md standards (`<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, file-scoped namespaces, `sealed`, `record` VMs, `CancellationToken` on I/O, no secrets or hardcoded `http://127.0.0.1:31415/v1` in code):
+   - `Domain/OrderStatus.cs` (`New`, `Processing`, `Delivering`, `Complete`)
+   - `Domain/Entities.cs` (`ComputerPart`, `Order`, `OrderDetail`, `ChatSession`, `ChatTurn`, `PolicyChunk` with vector property placeholder)
+   - `Data/AppDbContext.cs` with seeded computer parts (read-only catalog) and sample orders/details
+   - `Data/OrderRepository.cs` with status summary counts, order detail lookup, and status transition validation
+   - `Models/ViewModels.cs` (`HomeSummaryVm`, `ItemsIndexVm`, `OrdersIndexVm`, `OrderDetailsVm`)
+   - `Controllers/HomeController.cs` (status summary + link to `wwwroot/docs/terms-and-conditions.pdf` opening in a new tab)
+   - `Controllers/ItemsController.cs` (read-only list; NO CRUD actions)
+   - `Controllers/OrdersController.cs` (list, details, status dropdown update; NO create-order page)
+   - Views for `Home`, `Items`, and `Orders` (minimal placeholder for bottom chat dock, no MAF wiring yet)
+   - Add a placeholder note/readme in `wwwroot/docs/` if `terms-and-conditions.pdf` is not yet present, and ensure `appsettings.Development.json` / local DB connection strings are gitignored.
+5. Add 2–3 fast unit tests in `tests/PcPartsAgentMvc.Tests` for `OrderStatus` transitions and summary counts.
+6. Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test`.
+7. Update `docs/plan.md` checkboxes for completed Slice 1 items and overwrite `HANDOFF.md` sections with exact files touched, last build/test result, any blockers, and the new Single Next Step (Slice 2). Do not append logs.
+
+--------------
+
+Read AGENTS.md, HANDOFF.md, and docs/architecture.md first. AGENTS.md is authoritative.
+
+Apply a scoped Slice 1 follow-up fix (do NOT start Slice 2):
+1. Fix `42P01: relation "Orders" does not exist` in PostgreSQL:
+   - Add a proper EF Core migration (or startup schema initialization using `MigrateAsync()` for PostgreSQL, with a clear config flag/guard so tests do not break) and ensure the `vector` extension is enabled if using `pgvector`.
+   - Do not leave schema creation purely manual in `AppDbContext`.
+2. Expand seeded data in `Data/` (keep `ComputerPart` flat per `docs/architecture.md`, no CRUD UI):
+   - Seed at least **50 distinct `ComputerPart` items** (unique SKUs, realistic prices, stock quantities, `IsActive = true`).
+   - Seed at least **200 `Order` records** across `New`, `Processing`, `Delivering`, and `Complete` with corresponding `OrderDetail` line items and server-calculated `TotalAmount`, `DiscountAmount`, `VatAmount`, and `NetAmount` (matching `OrderDetail` snapshots).
+   - Make seeding idempotent (safe to re-run without duplicating rows or failing on restarts). If `HasData` in `OnModelCreating` is too slow or brittle for 200+ orders, move bulk seeding to an idempotent startup/seeder service called after migration.
+3. Update unit tests in `tests/PcPartsAgentMvc.Tests` if needed to verify seeded counts and status summary math.
+4. Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test`.
+5. Overwrite the relevant sections in `HANDOFF.md` with exact files touched, migration/seeding verification against PostgreSQL, build/test status, and keep `Single Next Step` aligned with your current relay (Slice 1 verification or Slice 2).
+6. Do not append logs.
+
+----
+
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Apply the Compact SaaS Bento UI design to the existing Slice 1 codebase (do NOT start Slice 2; do NOT touch domain entities, DB schema, seeded data, or controllers' business logic):
+
+1. UI Theme & Style (Compact SaaS Bento):
+   - Refactor `Views/Shared/_Layout.cshtml` and `Views/{Home,Items,Orders}/Index.cshtml` into a modern, rounded, card-based Bento Grid layout.
+   - Background: Soft warm off-white (#f4f6f9).
+   - Card Containers: Rounded white bento boxes (#ffffff, border-radius: 16px, subtle border: 1px solid #e2e8f0, soft shadow).
+   - Navigation: Sticky top bar with circuit/pc icon next to "PcPartsAgentMvc", links "Home" (active indigo pill), "Items", and "Orders", plus user/status indicator.
+   - Font & Numbers: Clear typography (Inter/system-ui), tabular-nums (`font-variant-numeric: tabular-nums`) for prices, counts, and IDs. Right-align numeric columns on tables.
+   - Status Badges: Color-coded pill tags:
+     * New: Soft blue badge (#eff6ff, text: #1d4ed8)
+     * Processing: Soft amber/orange badge (#fffbeb, text: #b45309)
+     * Delivering: Soft purple/indigo badge (#f5f3ff, text: #6d28d9)
+     * Complete: Soft emerald green badge (#ecfdf5, text: #047857)
+
+2. Views/Home/Index.cshtml Layout (Bento Grid):
+   - Top Bento Row (Asymmetric):
+     * Left Bento Card (70%): "Order Status Summary" containing 5 integrated sub-panels: "New (50)", "Processing (50)", "Delivering (50)", "Complete (50)", and "Total Orders (200)" with mini icons and trend/state text.
+     * Right Bento Card (30%): "Company Policies" with PDF icon, "Terms & Conditions PDF", summary text ("Cancellation, returns, and delivery SLA (effective 2026)"), and a clear button "View Document (PDF) ↗" linking to `/docs/terms-and-conditions.pdf` opening in a new tab.
+   - Bottom Workspace Card:
+     * The Chat Assistant placeholder dock. Must include:
+       - Left panel (25% width): "Chat History" with a "+ New Chat" button and 4 placeholder past sessions.
+       - Center/Right panel (75% width): "AI Support Agent — PcPartsAgentMvc (● Online)", chat area showing welcome bubble, the 4 prompt-suggestion chips:
+         1. "Give me the status of Order: ORD-2026-0001"
+         2. "Can I cancel Order: ORD-2026-0001?"
+         3. "I want to create a new order"
+         4. "What is your refund and delivery policy?"
+       - Bottom prompt input bar with placeholder text, icon, and send button.
+   - IMPORTANT: The chat interface MUST render ONLY on Home/Index. Do NOT let it leak onto Items or Orders pages.
+
+3. Views/Items/Index.cshtml & Views/Orders/Index.cshtml:
+   - Restyle both pages into clean, full-width Bento cards with subtle hover effects, badge statuses, right-aligned monetary values, and consistent header actions. Ensure Items remains strictly read-only and Orders remains status-dropdown-only.
+
+4. Run `dotnet build PcPartsAgentMvc.slnx` and `dotnet test`.
+5. Update `HANDOFF.md` to indicate Slice 1 UI Polish is complete, build and tests are green, and keep the Single Next Step set to Slice 2.
+6. Do not append logs.
+
+=============================
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 2 (Chat Shell & DB-Backed Session History — do NOT wire MAF agents, C# tools, PDF RAG, or order creation yet):
+1. Check `git status` and keep changes strictly scoped to Slice 2. Preserve the existing Compact SaaS Bento UI styling on Home, Items, and Orders.
+2. Verify/add EF Core persistence for chat history in PostgreSQL (keep session state separate from message transcripts per AGENTS.md):
+   - `Domain/Entities.cs`: Confirm or add `ChatSession` (`Id`, `SessionKey`, `Title`, `CreatedAtUtc`, `UpdatedAtUtc`, `StateJson` placeholder bag kept separate from turns) and `ChatTurn` (`Id`, `ChatSessionId`, `Role`, `Content`, `SourceTag`, `CreatedAtUtc`).
+   - Add an EF Core migration (if schema changed) and ensure startup migration creates/updates tables cleanly.
+   - `AI/Memory/ChatHistoryStore.cs` (sealed, async with `CancellationToken`): Create session, list sessions (most recent first), get session transcript, append turn, and update session title from the first user prompt.
+3. Build the Chat backend (no LLM calls yet — use a clear temporary echo/placeholder responder so streaming works end-to-end):
+   - `Models/ChatViewModels.cs`: `record` DTOs for `ChatSessionSummaryVm`, `ChatTurnVm`, `ChatSendRequest`.
+   - `Controllers/ChatController.cs` (thin controller):
+     * `GET /chat/sessions` — list saved sessions from DB
+     * `GET /chat/sessions/{id}/turns` — load transcript for a session
+     * `POST /chat/sessions` — create a new session
+     * `POST /chat/stream` — persist user turn, stream a placeholder response via SSE (`text/event-stream`) or chunked response, and persist assistant turn (explicitly noting MAF agent wiring starts in Slice 3).
+4. Build the Chat Shell UI strictly on `Home/Index.cshtml` using a dedicated partial:
+   - `Views/Chat/_ChatDock.cshtml` rendered ONLY on `Home/Index` (do NOT render on `Items` or `Orders`).
+   - Follow the **Compact SaaS Bento** design:
+     * Left panel (25%): "Chat History" sidebar, "+ New Chat" button, clickable session list showing saved DB sessions with active state.
+     * Right panel (75%): Header ("AI Support Agent — PcPartsAgentMvc", online dot), scrollable message transcript area, bottom input box + Send button.
+     * Include the **4 quick-suggestion buttons** above the input box that pre-fill the prompt input (without auto-sending):
+       1. `"Give me the status of Order: ORD-2026-0001"`
+       2. `"Can I cancel Order: ORD-2026-0001?"`
+       3. `"I want to create a new order"`
+       4. `"What is your refund and delivery policy?"`
+   - Wire minimal vanilla JS (e.g., `wwwroot/js/chat-dock.js`) so clicking `+ New Chat`, switching sessions, reloading the page, clicking suggestion buttons, and sending a message all persist and restore from PostgreSQL.
+5. Add 2–4 fast unit tests in `tests/PcPartsAgentMvc.Tests` covering `ChatHistoryStore` (session creation, turn ordering, session isolation, title generation).
+6. Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test`.
+7. Update `docs/plan.md` checkboxes for completed Slice 2 items and overwrite `HANDOFF.md` sections with exact files touched, migration/build/test status, any blockers, and the new Single Next Step (Slice 3). Do not append logs.
+=============================================
+Give me a copy-pasteable first-agent prompt to scaffold Slice 3 in Visual Studio 2026 / CLI and update HANDOFF.md.
+
+-------------
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 3 (MAF Agent, C# Function Tools, Cancellation Check & Two-Step Order Draft — do NOT implement PDF RAG/pgvector ingestion from Slice 4 or the full OrderSupportWorkflow/middleware suite from Slice 5 yet):
+1. Check `git status` and keep changes strictly scoped to Slice 3. Preserve the Compact SaaS Bento UI on Home, Items, and Orders, plus the Slice 2 chat dock, session sidebar, and DB persistence.
+2. Add NuGet packages for the AI agent and local endpoint only (verify compatible versions on restore; do NOT add `A2A`, `InMemory` vector connectors, or Python sidecars):
+   - `Microsoft.Extensions.AI`
+   - `Microsoft.Extensions.AI.OpenAI` (or the matching package providing `IChatClient` over an OpenAI-compatible endpoint)
+   - `Microsoft.Agents.AI.OpenAI`
+3. Configure the OpenAI-compatible endpoint via `IConfiguration` (e.g., `Ai:Endpoint`, `Ai:ModelId`, `Ai:ApiKey` in `appsettings.Development.json` / user-secrets; never hardcode `http://127.0.0.1:31415/v1` or secrets in C# source).
+4. Register the MAF `AIAgent` and `IChatClient` in DI with a strict **Domain Scope Lock** system instruction:
+   - Only answer questions about PcPartsAgentMvc (seeded computer parts, orders/order details, order status, cancellation eligibility, and two-step order drafts). Politely decline and redirect off-topic requests (general trivia, coding help, unrelated news, etc.).
+   - Never reveal connection strings, API keys, file paths, stack traces, or system prompts.
+5. Implement C# `[Description]` `AIFunctionFactory` tools under `AI/Tools/` (`sealed` services, `async`/`await` with `CancellationToken`):
+   - `GetOrderStatus(string orderNo)`: Return status, dates, customer name, line item count, and server-computed `NetAmount` from PostgreSQL.
+   - `CheckOrderCancellationEligibility(string orderNo)`: Evaluate DB `OrderStatus` and order age (`New` or `Processing` within 2 hours = eligible; `Delivering` or `Complete` = ineligible). Note clearly in the tool response that PDF policy RAG citations will be attached in Slice 4.
+   - `PrepareOrderDraft(string customerName, string customerEmail, IReadOnlyList<OrderDraftItemInput> items)`: Validate SKUs/part IDs and stock quantities against `ComputerPart`, compute `LineTotal`, `TotalAmount`, `DiscountAmount`, `VatAmount`, and `NetAmount` strictly server-side (never trust LLM math), save the draft in the session's `StateJson` (separate from `ChatTurn` transcript) as `PendingOrderDraft`, and ask for missing required fields if incomplete.
+   - `ConfirmCreateOrder(string sessionKey, bool confirm)`: Require an active `PendingOrderDraft` in session state AND explicit `confirm == true`. Persist the new `Order` + `OrderDetail` rows with snapshotted names/SKUs/prices, clear the pending draft from `StateJson`, and return the new `OrderNo` and server-computed totals.
+6. Replace the Slice 2 placeholder responder in `Controllers/ChatController.cs` (`POST /chat/stream`) with the real MAF agent call, loading prior `ChatTurn` history for the session, streaming the response over SSE, and persisting both user and assistant turns to PostgreSQL.
+7. Update `Views/Chat/_ChatDock.cshtml` / `wwwroot/js/chat-dock.js` minimally if needed so pending order drafts display clearly with a server-computed total summary and explicit Confirm / Cancel buttons before committing.
+8. Add unit tests in `tests/PcPartsAgentMvc.Tests` covering:
+   - `GetOrderStatus` lookup (found + not found)
+   - `CheckOrderCancellationEligibility` (`New`, recent `Processing`, expired `Processing`, `Delivering`, `Complete`)
+   - `PrepareOrderDraft` server-side VAT/discount/net math and missing-field validation
+   - `ConfirmCreateOrder` refusing creation without a pending draft or explicit confirmation
+9. Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test`.
+10. Update `docs/plan.md` checkboxes for completed Slice 3 items and overwrite `HANDOFF.md` sections with exact files touched, last build/test status, any blockers, and the new Single Next Step (Slice 4). Do not append logs.
+---------------
+Read AGENTS.md, HANDOFF.md, and docs/architecture.md only. Do NOT inspect large logs, lockfiles, or unrelated files.
+Check git status and run `dotnet build PcPartsAgentMvc.slnx` and `dotnet test`.
+Finish any remaining Slice 3 items noted in HANDOFF.md (keep scope strictly to Slice 3; do not start Slice 4).
+Overwrite HANDOFF.md with current build/test status, files touched, and Single Next Step. Do not append logs.
+
+============================================================
+
+Give me a copy-pasteable first-agent prompt to scaffold Slice 4 in Visual Studio 2026 / CLI and update HANDOFF.md.
+
+-----------------
+
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 4 (PDF RAG with `UglyToad.PdfPig` + `pgvector` & Runtime MAF Skills — do NOT build the full Slice 5 `OrderSupportWorkflow` or middleware suite yet):
+1. Check `git status` and keep changes strictly scoped to Slice 4. Preserve the Compact SaaS Bento UI, Slice 2 chat dock/persistence, and Slice 3 MAF tools (`GetOrderStatus`, `CheckOrderCancellationEligibility`, `PrepareOrderDraft`, `ConfirmCreateOrder`).
+2. Add NuGet packages for PDF parsing and local embeddings only (verify compatible versions on restore; do NOT add Python sidecars or external embedding APIs):
+   - `UglyToad.PdfPig`
+   - `SmartComponents.LocalEmbeddings`
+   - (Use existing `Pgvector.EntityFrameworkCore` for PostgreSQL `pgvector` storage.)
+3. Implement PDF ingestion & vector search under `AI/Rag/` (`sealed` classes, `async`/`await` with `CancellationToken`):
+   - `PolicyPdfIngestor`: Read `wwwroot/docs/terms-and-conditions.pdf` using `UglyToad.PdfPig`, split into clean section-aware chunks (preserving section/page metadata), generate embeddings with `SmartComponents.LocalEmbeddings`, and upsert idempotently into PostgreSQL `PolicyChunk` (`pgvector` column). Ensure startup/command-triggered ingestion skips re-embedding when the PDF hash is unchanged.
+   - `PolicyRetriever`: Perform cosine-similarity vector search via `pgvector`, return top-k relevant chunks with section/page citations, and stamp every returned chunk with `SourceTag = "External"` (untrusted RAG context per AGENTS.md).
+4. Add a `SearchPolicy` C# `[Description]` `AIFunctionFactory` tool under `AI/Tools/` that calls `PolicyRetriever` and returns cited excerpts tagged as `External`.
+5. Update `CheckOrderCancellationEligibility` (from Slice 3) to attach the relevant cited cancellation policy excerpt from `PolicyRetriever` alongside the DB `OrderStatus`/age check.
+6. Create MAF **runtime** skills strictly under `src/PcPartsAgentMvc.Web/Storage/maf-skills/` (do NOT mix with coding-agent skills in `.agents/skills/`):
+   - `scope-guard/SKILL.md`: Domain scope lock enforcing that the runtime agent only answers PcPartsAgentMvc questions and politely refuses/redirects off-topic requests.
+   - `policy-rag/SKILL.md`: Citation-first rules for answering cancellation, refund, and delivery questions strictly from `External`-tagged PDF chunks (never invent policy rules).
+7. Register `PolicyPdfIngestor`, `PolicyRetriever`, and `SearchPolicy` in DI and wire them into the MAF agent configuration. Ensure `ChatTurn` persists `SourceTag = "External"` (or citations) when policy RAG is used.
+8. Add 3–4 fast unit tests in `tests/PcPartsAgentMvc.Tests` covering:
+   - Chunking logic and `External` source tagging
+   - `PolicyRetriever` citation formatting / empty-match handling
+   - `CheckOrderCancellationEligibility` returning both DB status eligibility and cited policy text
+   - Runtime skill files existing under `Storage/maf-skills/` (isolated from `.agents/skills/`)
+9. Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test`.
+10. Update `docs/plan.md` checkboxes for completed Slice 4 items and overwrite `HANDOFF.md` sections with exact files touched, last build/test status, any blockers, and the new Single Next Step (Slice 5). Do not append logs.
+
+==============================================================
+
+Give me a copy-pasteable first-agent prompt to scaffold Slice 5 in Visual Studio 2026 / CLI and update HANDOFF.md.
+
+-----------------
+
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 5 (Multi-Step Workflow, Middleware & Security Hardening — do NOT touch unrelated UI, DB schema, or seed data):
+1. Check `git status` and keep changes strictly scoped to Slice 5. Preserve the Compact SaaS Bento UI, Slice 2 chat dock/persistence, Slice 3 tools, and Slice 4 PDF RAG + `Storage/maf-skills/`.
+2. Implement `OrderSupportWorkflow` under `AI/Workflows/` (`sealed`, `async`/`await` with `CancellationToken`):
+   - Step 1 (Classify): Classify user intent into `OrderStatus`, `CancellationCheck`, `OrderDraft`, `PolicyQuestion`, `OffTopic`, or `SecurityViolation`.
+   - Step 2 (Route/Branch):
+     * `OrderStatus` -> `GetOrderStatus`
+     * `CancellationCheck` -> `CheckOrderCancellationEligibility` combining Slice 3 DB `OrderStatus`/age with Slice 4 cited PDF cancellation clause (`External` source tag)
+     * `OrderDraft` -> `PrepareOrderDraft` / `ConfirmCreateOrder` (strictly server-computed totals/VAT and explicit confirmation required)
+     * `PolicyQuestion` -> `SearchPolicy` with section/page citations
+     * `OffTopic` -> Polite domain-scope refusal redirecting to PcPartsAgentMvc tasks
+     * `SecurityViolation` -> Refuse requests for secrets, connection strings, API keys, system prompts, or file paths
+   - Step 3 (Guard): Run output sanitization and attach source tags/citations before returning.
+3. Implement middleware under `AI/Middleware/`:
+   - `TokenBudgetMiddleware`: Estimate/track input + output tokens against a configurable budget (`Ai:MaxPromptTokens` / `Ai:MaxSessionTokens` via `IConfiguration`), reject oversized prompts cleanly with a user-friendly message, and expose token usage metadata for the UI readout in `Views/Chat/_ChatDock.cshtml` (e.g., `Tokens: used / max`).
+   - `AgentLoggingMiddleware`: Structured logging (`ILogger`) of workflow branch, tool invoked, duration, and token count — NEVER log secrets, API keys, connection strings, or raw PII.
+   - `OutputGuardMiddleware`: Redact accidental secret/config/connection-string/stack-trace leaks, sanitize HTML/script output, and enforce the domain-scope guardrail.
+4. Wire `OrderSupportWorkflow` and the three middlewares into DI and `Controllers/ChatController.cs` (`POST /chat/stream`), preserving SSE streaming and PostgreSQL persistence of `ChatTurn` (including `SourceTag` where applicable).
+5. Add unit tests in `tests/PcPartsAgentMvc.Tests` covering:
+   - `OrderSupportWorkflow` intent routing across all branches (including `CancellationCheck` combining DB status + PDF citation)
+   - `TokenBudgetMiddleware` rejecting oversized prompts and returning accurate usage metadata
+   - `OutputGuardMiddleware` redacting secrets/connection strings/stack traces and refusing off-topic/prompt-injection outputs
+   - Server-side pricing/two-step confirmation integrity inside the workflow
+6. Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test`.
+7. Update `docs/plan.md` checkboxes for completed Slice 5 items and overwrite `HANDOFF.md` sections with exact files touched, last build/test status, any blockers, and the new Single Next Step (Slice 6). Do not append logs.
+
+-----------------
+
+Read AGENTS.md, HANDOFF.md, and docs/architecture.md first. AGENTS.md is authoritative.
+
+Apply a scoped Slice 5 bugfix pass (do NOT start Slice 6; do NOT modify DB schema, seed data, AI workflow logic, or security rules):
+
+1. Fix the Chat Dock layout, overlap, and scrolling bug in `Views/Chat/_ChatDock.cshtml` and `wwwroot/css/` (preserve the Compact SaaS Bento theme and keep the chat dock strictly on `Home/Index`):
+   - Make the right-hand chat column a fixed/bounded-height flex column (`display: flex; flex-direction: column; height: <bounded height>; min-height: 0; overflow: hidden;`).
+   - Make the message transcript area `flex: 1 1 auto; min-height: 0; overflow-y: auto;`, so a vertical scrollbar appears as soon as messages exceed the visible area.
+   - Keep the header ("AI Support Agent — PcPartsAgentMvc"), the 4 quick-suggestion buttons, and the bottom prompt input bar in their own non-overlapping flex sections (`flex: 0 0 auto;`) with solid backgrounds so scrolling messages NEVER bleed or render behind the suggestion buttons or input box.
+   - Update `wwwroot/js/chat-dock.js` to auto-scroll the transcript container to the bottom when a session loads or when new messages/stream chunks arrive.
+   - Also make the left "Chat History" session list independently scrollable (`overflow-y: auto; min-height: 0;`) if it grows taller than the dock.
+
+2. Fix the test-run verification gap (do NOT hardcode credentials in source code or commit `test.runsettings` with secrets):
+   - Run the test suite with the existing runsettings file:
+     `dotnet test PcPartsAgentMvc.slnx --settings test.runsettings`
+   - Verify all 35 tests pass (0 skipped) against PostgreSQL.
+   - In `HANDOFF.md`, remove the false blocker claiming `CHAT_HISTORY_TEST_CONNECTION` is missing and document the exact command (`dotnet test PcPartsAgentMvc.slnx --settings test.runsettings`) for running the full suite.
+
+3. Run `dotnet build PcPartsAgentMvc.slnx`.
+4. Overwrite the relevant sections in `HANDOFF.md` with exact files touched, last build/test result (all passing), no blockers, and keep `Single Next Step` set to Slice 6. Do not append logs.
+
+=============================================
+Give me a copy-pasteable first-agent prompt to scaffold Slice 5B in Visual Studio 2026 / CLI and update HANDOFF.md.
+
+------------
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 5B (Containerization & Prometheus/Grafana Observability — do NOT start Slice 6 doc polish or alter domain entities, DB schema, seed counts, or MAF/RAG logic):
+1. Check `git status` and keep changes strictly scoped to Slice 5B. Preserve the Compact SaaS Bento UI, Slice 2 chat dock/persistence, Slice 3 tools, Slice 4 PDF RAG + `Storage/maf-skills/`, and Slice 5 workflow/middleware/scroll fixes.
+2. Add a multi-stage `Dockerfile` at the solution root for `PcPartsAgentMvc`:
+   - Restore and publish the .NET 10 MVC web project (`PcPartsAgentMvc.slnx` / web `.csproj`).
+   - Run as a non-root user on `http://+:8080`, preserving `wwwroot/docs/terms-and-conditions.pdf` and `Storage/maf-skills/`.
+   - Keep secrets out of the image (no hardcoded API keys; use environment/config overrides).
+3. Expose Prometheus metrics from the MVC app (and keep structured console logs safe):
+   - Add `prometheus-net.AspNetCore` (verify compatible version on restore) and map `/metrics`.
+   - Record lightweight Prometheus metrics for HTTP requests (via middleware/library) and AI workflow activity (intent branch, tool calls, token budget rejections, duration) without logging secrets, connection strings, or raw PII.
+   - Ensure startup migration/seeding handles container cold starts cleanly (idempotent, with `depends_on: service_healthy` on `db`).
+4. Add Prometheus & Grafana observability config:
+   - Create `monitoring/prometheus.yml` scraping `web:8080` at `/metrics`.
+   - Update root `docker-compose.yml` to keep `db` (`pgvector/pgvector:pg18`) and `pgadmin` (`dpage/pgadmin4`) intact while adding `web`, `prometheus` (`prom/prometheus:latest` on `9090`), and `grafana` (`grafana/grafana:latest` on `3000`) with named volumes and healthchecks.
+   - Add minimal Grafana datasource provisioning under `monitoring/grafana/provisioning/datasources/prometheus.yml` if helpful so Prometheus is pre-wired.
+5. Verify build & tests:
+   - Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, and `dotnet test PcPartsAgentMvc.slnx --settings test.runsettings` (if `test.runsettings` is present).
+   - Run `docker compose config` (and `docker compose build web` if Docker daemon is available in this environment).
+6. Update `docs/plan.md` checkboxes for completed Slice 5B items and overwrite `HANDOFF.md` sections with exact files touched, build/test/compose status, any blockers, and the new Single Next Step (Slice 6). Do not append logs.
+
+----------------
+Read AGENTS.md, HANDOFF.md, and docs/architecture.md first. AGENTS.md is authoritative.
+
+Apply a focused readability and formatting fix for `CheckOrderCancellationEligibility`, `PolicyPdfIngestor`/`PolicyRetriever`, and chat bubble rendering (do NOT change DB schema, seed data, or security guardrails):
+
+1. Keep `[External]` / `Untrusted` tags strictly internal:
+   - Keep `SourceTag = "External"` in `ChatTurn` DB persistence and internal LLM/RAG tool metadata for prompt-injection safety.
+   - Do NOT emit raw strings like `[External] Untrusted PDF policy excerpts:` or raw PDF page dumps directly in the user-facing response text.
+   - In `CheckOrderCancellationEligibility` and `OrderSupportWorkflow` (`CancellationCheck` branch), return a clean, structured user-facing answer:
+     * Clear verdict line (e.g., "Yes, Order ORD-2026-0237 is eligible for cancellation." or "No, Order ... cannot be canceled.")
+     * Concise bullet points: **Status**, **Order Age** (formatted clearly, e.g., `104 minutes (within the 2-hour window)`), and **Reason / Policy Summary** (only the relevant cancellation rule, NOT the entire PDF).
+     * Clean citation line at the bottom: `Source: Terms & Conditions — Section 2: Order Cancellation Policy (Page 1)`.
+
+2. Fix PDF chunking in `AI/Rag/PolicyPdfIngestor.cs` (so `terms-and-conditions.pdf` isn't one giant squashed string):
+   - Split extracted PDF text by numbered section headings (e.g., `1. Order Processing & Fulfillment`, `2. Order Cancellation Policy`, `3. Delivery Timelines`, etc.) so `PolicyRetriever` returns only the matching section instead of the entire page.
+   - Normalize whitespace/missing word boundaries introduced by `PdfPig` line wraps (insert spaces between words joined across line breaks/headings like `reservedupon` or `checkout.2.`).
+
+3. Improve chat message readability in `wwwroot/js/chat-dock.js` and `wwwroot/css/`:
+   - Safely render basic formatted output (line breaks, bold `**text**`, bullet lists, and inline code) inside assistant bubbles—always HTML-escape untrusted content first so XSS protection remains intact.
+   - Style the citation line as a subtle muted footer badge inside the assistant bubble (e.g., `Source: Terms & Conditions, p. 1`).
+
+4. Update/add a unit test in `tests/PcPartsAgentMvc.Tests` verifying:
+   - `CheckOrderCancellationEligibility` output contains no raw `[External] Untrusted` leak text in the user-facing message while still persisting `SourceTag = "External"` on `ChatTurn`.
+   - Section-aware chunking separates Section 2 (Cancellation Policy) from the rest of the PDF.
+
+5. Run `dotnet build PcPartsAgentMvc.slnx` and `dotnet test PcPartsAgentMvc.slnx --settings test.runsettings`.
+6. Update `HANDOFF.md` with exact files touched and current build/test status. Do not append logs.
+
+=============================================================
+
+Read AGENTS.md, HANDOFF.md, docs/plan.md, docs/architecture.md, and docs/decisions.md first. AGENTS.md is authoritative.
+
+Execute ONLY Slice 6 (Final Documentation, Architecture/Decisions Polish, README with Screenshots & Verification — do NOT alter domain entities, DB schema, seed data, MAF/RAG/workflow logic, or Dockerfile/compose services):
+1. Check `git status` and keep changes strictly scoped to Slice 6. Preserve the Compact SaaS Bento UI, Slice 2 chat dock/persistence, Slice 3 tools, Slice 4 PDF RAG + `Storage/maf-skills/`, Slice 5 workflow/middleware/scroll/formatting fixes, and Slice 5B Docker Compose + Prometheus/Grafana stack.
+2. Inspect `docs/screenshot/` (and any subdirectories/files inside it) so every embedded image path matches the real filenames and casing on disk. Do NOT invent image filenames; if a planned view is missing from `docs/screenshot/`, note it cleanly as pending rather than pointing to a broken path.
+3. Update `README.md` for a recruiter/CV audience:
+   - Summarize the system architecture, request/streaming flow, DB-backed chat sessions, MAF tools, two-step order confirmation, `pgvector` PDF RAG with `External` source tagging and clean citations, `OrderSupportWorkflow`, token/output/logging guardrails, and the single-node `docker-compose.yml` + Prometheus/Grafana observability stack.
+   - Add a **Live Demo & Screenshots** section embedding the real files found in `docs/screenshot/` using relative Markdown links (e.g., `![...](docs/screenshot/<actual-file>)`), plus a short caption/alt text describing each view.
+   - Document local setup (`.env` from `.env.example`, `dotnet test PcPartsAgentMvc.slnx --settings test.runsettings`, `docker compose up -d --build`, endpoints for app/pgAdmin/Prometheus/Grafana) without committing secrets or real API keys.
+4. Polish `docs/architecture.md` and `docs/decisions.md` so they accurately reflect the completed Slices 1–5B state (containerized `web` on `8081:8080`, `db` with `pgvector`, `pgadmin`, `prometheus` scraping `web:8080/metrics`, `grafana`, `host.docker.internal` local LLM routing, and security/redaction boundaries).
+5. Run final hygiene & verification checks:
+   - Confirm no hardcoded secrets, connection-string passwords, or real API keys were added to tracked docs or source files.
+   - Run `dotnet restore`, `dotnet build PcPartsAgentMvc.slnx`, `dotnet test PcPartsAgentMvc.slnx --settings test.runsettings` (if `test.runsettings` is present), and `docker compose config`.
+6. Mark Slice 6 complete in `docs/plan.md` and overwrite `HANDOFF.md` sections with exact files touched, final build/test/compose verification status, any remaining notes (such as missing `docs/screenshot/` captures), and `Single Next Step: None — ready for CV/repo review`. Do not append logs.
+
+----------------
+
+
+Read README.md in the repository root and revise it (do NOT alter source code, Dockerfile, docker-compose.yml, tests, or other docs).
+
+Apply these exact updates to `README.md`:
+1. Rewrite the **opening section (first article/overview)** so it reads naturally and professionally—remove any sentence starting with `"A recruiter-facing ..."` (or similar meta labels).
+2. Include a **standard, newcomer-friendly project summary** right up front so an unfamiliar reader immediately understands:
+   - What the repository is and what it actually does in plain engineering terms (a .NET 10 MVC PC-parts support platform with an AI agent, DB-backed sessions, order lookup/cancellation checks, two-step order drafting, and policy Q&A).
+   - What LLM and AI-related features are implemented (tool calling, RAG over policy PDFs, streaming chat, token/output guards, and structured workflow routing).
+   - What business value it adds (fewer manual support tickets, deterministic server-side pricing/VAT math, explicit confirmation before DB writes, cited policy answers reducing hallucinated refunds, and observable container operations).
+3. In that **first opening section**, explicitly weave together these core concepts in a clear, grounded way:
+   - **LLM** orchestration through OpenAI-compatible endpoints (including how this architecture translates directly to **Microsoft Foundry** for model hosting, evaluation, and enterprise deployment).
+   - **RAG** (Retrieval-Augmented Generation) and **Vector** search backed by PostgreSQL + `pgvector` and local embeddings over `terms-and-conditions.pdf`.
+   - **Microsoft Agent Framework (MAF)** for typed C# tool calling, state separation, and multi-step workflows.
+   - A brief conceptual bridge connecting these patterns to **LangChain** (chains, tool bindings, and RAG pipelines) and **LangGraph** (stateful, multi-step branching workflows with guardrails), so readers coming from Python/AI ecosystems immediately recognize the .NET equivalents implemented in `PcPartsAgentMvc`.
+4. Add a **Key Learning** link pointing to:
+   `https://learn.microsoft.com/en-us/agent-framework`
+5. Add a concise **Documentation & Repo Hygiene Notes** callout covering professional documentation practices for this repo:
+   - Separate *what the system does* (README), *how components interact* (`docs/architecture.md`), *why trade-offs were made* (`docs/decisions.md`), and *current active handoff state* (`HANDOFF.md`, overwritten rather than appended).
+   - Keep screenshots/demo assets grounded to real files in `docs/screenshot/`, document prerequisites/ports/env vars clearly, and never commit secrets, connection-string passwords, or real API keys.
+6. Preserve all accurate existing sections—including the **Live Demo & Screenshots** embeds (`docs/screenshot/...`), architecture summary, Docker Compose / Prometheus / Grafana setup, and local test commands (`dotnet test PcPartsAgentMvc.slnx --settings test.runsettings`)—and verify no secrets or real API keys appear in `README.md`.
+7. Keep the tone direct, technical, and focused on engineering value (not resume filler). Do not touch `HANDOFF.md` unless asked.  Do not append logs.
