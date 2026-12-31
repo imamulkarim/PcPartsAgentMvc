@@ -31,5 +31,10 @@
 - [x] Add tests for all intent classifications, token limits, output redaction, refusals, and workflow routing; existing PostgreSQL order-draft tests cover server pricing and explicit confirmation.
 - [x] Acceptance: The complete PostgreSQL-backed suite passes with 35 tests and 0 skipped using the repository runsettings file.
 
+## Slice 5B: Containerization & Prometheus/Grafana Observability
+- [ ] Add multi-stage `Dockerfile` for `PcPartsAgentMvc` (exposing `/metrics` via `prometheus-net.AspNetCore` and structured console logs without leaking secrets/PII).
+- [ ] Add `monitoring/prometheus.yml` (and optional Grafana provisioning) and merge `web`, `prometheus`, and `grafana` into the root `docker-compose.yml`.
+- [ ] Acceptance: Single `docker compose up -d --build` brings up `db`, `pgadmin`, `web`, `prometheus`, and `grafana`; `web:8080/metrics` is scraped (`UP` in Prometheus targets).
+
 ## Slice 6: Polish & CV Verification
-- [ ] Finalize `docs/architecture.md` and `docs/decisions.md`, verify zero secrets in Git, run full build/test pass.
+- [ ] Finalize `docs/architecture.md`, `docs/decisions.md`, and `README.md`; verify zero secrets in Git; run full build/test pass.
