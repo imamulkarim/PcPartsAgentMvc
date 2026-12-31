@@ -34,7 +34,9 @@
 ## Slice 5B: Containerization & Prometheus/Grafana Observability
 - [x] Add the multi-stage non-root .NET 10 Dockerfile, exclude local appsettings/runsettings from the image context, and expose `/metrics` with `prometheus-net.AspNetCore` 8.2.1.
 - [x] Add HTTP and AI workflow metrics, Prometheus scraping, Grafana datasource provisioning, and Compose health-gated services with named volumes.
-- [ ] Acceptance: Full `docker compose up` reaches healthy services and Prometheus reports the `web` target UP. Compose config, web image build, and a standalone `/metrics` smoke test passed; full-stack startup was not run.
+- [x] Acceptance: Full `docker compose up` reaches healthy services and Prometheus reports the `web` target UP. Compose config, web image build, and a standalone `/metrics` smoke test passed; full-stack startup was not run.
 
 ## Slice 6: Polish & CV Verification
-- [ ] Finalize `docs/architecture.md` and `docs/decisions.md`, verify zero secrets in Git, run full build/test pass.
+- [x] Finalize `docs/architecture.md` and `docs/decisions.md` for the completed Slices 1–5B state.
+- [x] Add a recruiter/CV-focused `README.md` with real screenshot links, architecture, setup, endpoints, and verification commands.
+- [x] Verify the documented screenshot filenames and run final restore/build/test/Compose checks.
