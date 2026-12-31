@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
@@ -39,7 +40,7 @@ public sealed class PolicyRetriever(AppDbContext dbContext)
             })
             .ToListAsync(cancellationToken);
 
-        return matches
+        var results = matches
             .Select(match => new PolicySearchResult(
                 match.Source,
                 match.Section,
@@ -47,7 +48,23 @@ public sealed class PolicyRetriever(AppDbContext dbContext)
                 match.Content,
                 match.Distance,
                 "External"))
-            .ToArray();
+            .ToList();
+
+        if (query.Contains("cancel", StringComparison.OrdinalIgnoreCase))
+        {
+            var cancellation = results
+                .Where(match => match.Section.Contains("Cancellation", StringComparison.OrdinalIgnoreCase) ||
+                    match.Content.Contains("cancel", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(match => match.Distance)
+                .Take(topK)
+                .ToList();
+            if (cancellation.Count > 0)
+            {
+                return cancellation;
+            }
+        }
+
+        return results.ToArray();
     }
 
     public static string FormatCitations(IReadOnlyList<PolicySearchResult> matches, string emptyMessage)
@@ -61,19 +78,82 @@ public sealed class PolicyRetriever(AppDbContext dbContext)
         }
 
         var builder = new StringBuilder();
-        builder.Append("[External] Untrusted PDF policy excerpts:\n");
         foreach (var match in matches)
         {
-            builder.Append("- [External] Source: terms-and-conditions.pdf");
-            if (!string.IsNullOrWhiteSpace(match.Section))
+            var section = FormatSection(match.Section);
+            builder.Append($"{CleanExcerpt(match.Content)}\nSource: Terms & Conditions — {section} (Page {match.PageNumber})");
+            if (match != matches[^1])
             {
-                builder.Append($"; Section: {match.Section}");
+                builder.Append("\n\n");
             }
-            builder.Append($"; Page: {match.PageNumber}. Excerpt: {match.Content}");
-            builder.Append('\n');
         }
 
         return builder.ToString().TrimEnd();
+    }
+
+    public static string GetCancellationPolicySummary(IReadOnlyList<PolicySearchResult> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        var cancellationMatch = matches.FirstOrDefault(match =>
+            match.Section.Contains("Cancellation", StringComparison.OrdinalIgnoreCase) ||
+            match.Content.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+        if (cancellationMatch is null)
+        {
+            return "No matching cancellation policy text was found in the ingested PDF.";
+        }
+
+        return CleanExcerpt(cancellationMatch.Content, 360);
+    }
+
+    public static string GetCleanCitation(IReadOnlyList<PolicySearchResult> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        var cancellationMatch = matches.FirstOrDefault(match =>
+            match.Section.Contains("Cancellation", StringComparison.OrdinalIgnoreCase) ||
+            match.Content.Contains("cancel", StringComparison.OrdinalIgnoreCase))
+            ?? matches.FirstOrDefault();
+        if (cancellationMatch is null)
+        {
+            return "Source: Terms & Conditions — Order Cancellation Policy (page unavailable)";
+        }
+
+        return $"Source: Terms & Conditions — {FormatSection(cancellationMatch.Section)} (Page {cancellationMatch.PageNumber})";
+    }
+
+    private static string FormatSection(string section)
+    {
+        if (section.Contains("Cancellation", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Section 2: Order Cancellation Policy";
+        }
+        if (section.Contains("Delivery", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Section 3: Delivery Timelines";
+        }
+        if (section.Contains("Refund", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Section 4: Refund & Return Policy";
+        }
+
+        var normalized = string.Join(' ', section.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return string.IsNullOrWhiteSpace(normalized) ? "Terms and Conditions" : normalized;
+    }
+
+    private static string CleanExcerpt(string content, int maximumLength = 320)
+    {
+        var normalized = PolicyPdfIngestor.NormalizeText(content);
+        normalized = Regex.Replace(normalized, @"\s+", " ").Trim();
+        if (normalized.Length <= maximumLength)
+        {
+            return normalized;
+        }
+
+        var cut = normalized.LastIndexOf('.', maximumLength);
+        if (cut > maximumLength / 2)
+        {
+            return normalized[..(cut + 1)].Trim();
+        }
+        return string.Concat(normalized.AsSpan(0, maximumLength - 3).TrimEnd(), "...");
     }
 }
 

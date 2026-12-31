@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
+using PcPartsAgentMvc.Web.AI.Memory;
 using PcPartsAgentMvc.Web.AI.Rag;
 using PcPartsAgentMvc.Web.Domain;
 
@@ -20,9 +21,10 @@ public sealed class PolicyRagTests
 
         Assert.NotEmpty(chunks);
         Assert.True(chunks.All(chunk => chunk.Length <= 240));
-        Assert.Contains("[External]", tagged, StringComparison.Ordinal);
-        Assert.Contains("Section: Cancellation", tagged, StringComparison.Ordinal);
-        Assert.Contains("Page: 3", tagged, StringComparison.Ordinal);
+        Assert.DoesNotContain("[External]", tagged, StringComparison.Ordinal);
+        Assert.DoesNotContain("Untrusted", tagged, StringComparison.Ordinal);
+        Assert.Contains("Terms & Conditions", tagged, StringComparison.Ordinal);
+        Assert.Contains("Page 3", tagged, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -73,10 +75,34 @@ public sealed class PolicyRagTests
 
             Assert.True(result.Eligible);
             Assert.Equal(OrderStatus.New.ToString(), result.Status);
-            Assert.Contains("[External]", result.PolicyNote, StringComparison.Ordinal);
-            Assert.Contains("Cancellation", result.PolicyNote, StringComparison.Ordinal);
-            Assert.Contains("Page: 2", result.PolicyNote, StringComparison.Ordinal);
+            Assert.DoesNotContain("[External]", result.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Untrusted", result.Message, StringComparison.Ordinal);
+            Assert.Contains("Yes, Order", result.Message, StringComparison.Ordinal);
+            Assert.Contains("canceled within two hours", result.PolicySummary, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Page 2", result.Citation, StringComparison.Ordinal);
+
+            var store = new ChatHistoryStore(context);
+            var session = await store.CreateSessionAsync(CancellationToken.None);
+            var externalTurn = await store.AppendTurnAsync(session.Id, "assistant", result.Message, "External", CancellationToken.None);
+            Assert.Equal("External", externalTurn.SourceTag);
         }
+    }
+
+    [Fact]
+    public void SplitByNumberedSections_SeparatesCancellationFromOtherPolicySections()
+    {
+        var pdfText = "1. Order Processing & Fulfillment\nOrders are reserved and processed.\n2. Order Cancellation Policy\nNew or Processing orders may be canceled within two hours.\n3. Delivery Timelines\nStandard delivery takes five days.";
+
+        var sections = PolicyPdfIngestor.SplitByNumberedSections(pdfText, 1);
+
+        Assert.Contains(sections, section => section.Section.Contains("Order Processing", StringComparison.Ordinal));
+        var cancellation = Assert.Single(sections, section => section.Section.Contains("Order Cancellation Policy", StringComparison.Ordinal));
+        Assert.Contains("canceled within two hours", cancellation.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("Delivery Timelines", cancellation.Content, StringComparison.Ordinal);
+
+        var normalized = PolicyPdfIngestor.NormalizeText("Stock is reservedupon checkout.2.Orders ship normally.");
+        Assert.Contains("reserved upon", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("checkout. 2.", normalized, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

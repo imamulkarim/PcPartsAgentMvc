@@ -32,6 +32,57 @@
         chatArea.scrollTop = chatArea.scrollHeight;
     }
 
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function formatInline(value) {
+        let formatted = escapeHtml(value);
+        formatted = formatted.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        formatted = formatted.replace(/`([^`]+)`/g, "<code>$1</code>");
+        return formatted;
+    }
+
+    function renderAssistantContent(bubble, content) {
+        const lines = String(content).replace(/\r\n/g, "\n").split("\n");
+        const html = [];
+        let bulletItems = [];
+
+        function flushBullets() {
+            if (bulletItems.length > 0) {
+                html.push(`<ul class="chat-bubble-list">${bulletItems.map(item => `<li>${formatInline(item)}</li>`).join("")}</ul>`);
+                bulletItems = [];
+            }
+        }
+
+        for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) {
+                flushBullets();
+                continue;
+            }
+            if (/^[-*]\s+/.test(trimmed)) {
+                bulletItems.push(trimmed.replace(/^[-*]\s+/, ""));
+                continue;
+            }
+            if (/^Source:\s*/.test(trimmed)) {
+                flushBullets();
+                html.push(`<div class="chat-source-footer">${formatInline(trimmed)}</div>`);
+                continue;
+            }
+            flushBullets();
+            html.push(`<p class="chat-bubble-line">${formatInline(trimmed)}</p>`);
+        }
+        flushBullets();
+        bubble.innerHTML = html.join("");
+        scrollTranscriptToBottom();
+    }
+
     function makeTurn(role, content) {
         const wrapper = document.createElement("div");
         wrapper.className = `chat-message ${role === "user" ? "user" : "assistant"}`;
@@ -43,9 +94,14 @@
             wrapper.append(avatar);
         }
 
-        const bubble = document.createElement("p");
+        const bubble = document.createElement(role === "user" ? "p" : "div");
         bubble.className = "chat-bubble";
-        bubble.textContent = content;
+        if (role === "user") {
+            bubble.textContent = content;
+        } else {
+            bubble.classList.add("assistant-bubble");
+            renderAssistantContent(bubble, content);
+        }
         wrapper.append(bubble);
         chatArea.append(wrapper);
         scrollTranscriptToBottom();
@@ -330,10 +386,11 @@
             if (!response.ok) throw new Error("The message could not be sent.");
 
             let assistantBubble = null;
+            let assistantText = "";
             await streamResponse(response, delta => {
                 if (!assistantBubble) assistantBubble = makeTurn("assistant", "");
-                assistantBubble.textContent += delta;
-                scrollTranscriptToBottom();
+                assistantText += delta;
+                renderAssistantContent(assistantBubble, assistantText);
             }, renderPendingDraft, usage => {
                 tokenUsage.textContent = `Tokens: ${usage.usedTokens} / ${usage.maxTokens}`;
             });

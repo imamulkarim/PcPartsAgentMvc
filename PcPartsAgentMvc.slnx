@@ -5,6 +5,14 @@
   <Folder Name="/docs/">
     <File Path="architecture.md" />
     <File Path="decisions.md" />
+    <File Path="docs/Screenshot/AI overview 2.png" />
+    <File Path="docs/Screenshot/AI overview 3.png" />
+    <File Path="docs/Screenshot/AI overview.png" />
+    <File Path="docs/Screenshot/docker.png" />
+    <File Path="docs/Screenshot/Grafana.png" />
+    <File Path="docs/Screenshot/Item page.png" />
+    <File Path="docs/Screenshot/Order page.png" />
+    <File Path="docs/Screenshot/Prometheus.png" />
     <File Path="plan.md" />
   </Folder>
   <Folder Name="/Solution Items/">

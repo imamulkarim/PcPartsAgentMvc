@@ -160,8 +160,14 @@ public sealed class OrderSupportWorkflow(
         }
 
         var result = await _orderTools.CheckOrderCancellationEligibilityAsync(match.Value, cancellationToken);
-        var text = $"{result.Message}{(result.Status is null ? string.Empty : $" Status: {result.Status}; order age: {result.OrderAgeMinutes:0.#} minutes.")}\n{result.PolicyNote}";
-        return ("CheckOrderCancellationEligibility", text, result.PolicyNote.Contains("[External]", StringComparison.OrdinalIgnoreCase) ? "External" : "Internal");
+        var ageText = result.OrderAgeMinutes is null
+            ? "Not applicable"
+            : $"{Math.Round(result.OrderAgeMinutes.Value, 0, MidpointRounding.AwayFromZero):0} minutes ({(result.Eligible ? "within the 2-hour window" : "outside the 2-hour window")})";
+        var reason = result.PolicySummary ?? (result.Eligible
+            ? "The order is within the database cancellation window."
+            : "The order status or age does not meet the database cancellation rule.");
+        var text = $"{result.Message}\n\n- **Status:** {result.Status ?? "Not found"}\n- **Order Age:** {ageText}\n- **Reason / Policy Summary:** {reason}\n\n{result.Citation ?? "Source: Terms & Conditions — Section 2: Order Cancellation Policy (page unavailable)"}";
+        return ("CheckOrderCancellationEligibility", text, result.Citation is null ? "Internal" : "External");
     }
 
     private static string LastAssistantTurn(IReadOnlyList<ChatMessage> conversation) =>

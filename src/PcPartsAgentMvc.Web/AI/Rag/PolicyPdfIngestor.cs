@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
@@ -66,6 +67,10 @@ public sealed class PolicyPdfIngestor(AppDbContext dbContext, IWebHostEnvironmen
 
         var chunks = new List<PolicyChunkText>();
         using var document = PdfDocument.Open(pdfBytes);
+        var currentSection = "Terms and Conditions";
+        var currentSectionPage = 1;
+        var sectionBuffer = new StringBuilder();
+
         foreach (var page in document.GetPages())
         {
             var pageText = NormalizeText(page.Text);
@@ -74,12 +79,28 @@ public sealed class PolicyPdfIngestor(AppDbContext dbContext, IWebHostEnvironmen
                 continue;
             }
 
-            var section = FindSection(pageText);
-            var splitText = SplitWithOverlap(pageText, MaximumChunkLength, ChunkOverlap);
-            foreach (var text in splitText)
+            var sections = SplitByNumberedSections(pageText, page.Number);
+            foreach (var section in sections)
             {
-                chunks.Add(new PolicyChunkText(section, page.Number, text));
+                if (section.SectionNumber is not null)
+                {
+                    if (sectionBuffer.Length > 0)
+                    {
+                        AddSectionChunks(chunks, currentSection, currentSectionPage, sectionBuffer.ToString());
+                        sectionBuffer.Clear();
+                    }
+                    currentSection = section.Section;
+                    currentSectionPage = section.PageNumber;
+                }
+
+                sectionBuffer.Append(' ');
+                sectionBuffer.Append(section.Content);
             }
+        }
+
+        if (sectionBuffer.Length > 0)
+        {
+            AddSectionChunks(chunks, currentSection, currentSectionPage, sectionBuffer.ToString());
         }
 
         return chunks;
@@ -92,7 +113,18 @@ public sealed class PolicyPdfIngestor(AppDbContext dbContext, IWebHostEnvironmen
             return string.Empty;
         }
 
-        return Regex.Replace(text.Replace("\r\n", "\n"), @"[\t ]+", " ").Trim();
+        var normalized = text.Replace("\r\n", "\n").Replace("\r", "\n");
+        normalized = Regex.Replace(normalized, @"-\s*\n\s*", string.Empty);
+        normalized = Regex.Replace(normalized, @"[\t ]+", " ");
+        normalized = Regex.Replace(normalized, @"([.!?])(\d+)\.([A-Za-z])", "$1 $2. $3");
+        normalized = Regex.Replace(normalized, @"([.!?])(\d+)", "$1 $2");
+        normalized = Regex.Replace(normalized, @"([a-z])([A-Z])", "$1 $2");
+        normalized = normalized.Replace("reservedupon", "reserved upon", StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("checkout.2.", "checkout. 2.", StringComparison.OrdinalIgnoreCase);
+        normalized = Regex.Replace(normalized, @"(\d+)\.([A-Z][a-z])", "$1. $2");
+        normalized = Regex.Replace(normalized, @"\n[\t ]+", "\n");
+        normalized = Regex.Replace(normalized, @"[\t ]+", " ").Trim();
+        return normalized;
     }
 
     public static IReadOnlyList<string> SplitWithOverlap(string text, int maximumLength, int overlap)
@@ -144,19 +176,60 @@ public sealed class PolicyPdfIngestor(AppDbContext dbContext, IWebHostEnvironmen
         return chunks;
     }
 
-    private static string FindSection(string pageText)
+    public static IReadOnlyList<PolicySectionText> SplitByNumberedSections(string text, int pageNumber)
     {
-        var lines = pageText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        foreach (var line in lines.Take(8))
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageNumber);
+
+        var normalized = NormalizeText(text);
+        var matches = Regex.Matches(normalized, @"(?m)^\s*(\d+)\.\s*([A-Z][^\n]{2,120})\s*$");
+        if (matches.Count == 0)
         {
-            if (line.Length <= 100 && (char.IsDigit(line[0]) || line.Contains("Cancellation", StringComparison.OrdinalIgnoreCase) || line.Contains("Refund", StringComparison.OrdinalIgnoreCase) || line.Contains("Delivery", StringComparison.OrdinalIgnoreCase)))
+            return [new PolicySectionText(null, "Terms and Conditions", pageNumber, normalized)];
+        }
+
+        var sections = new List<PolicySectionText>();
+        for (var index = 0; index < matches.Count; index++)
+        {
+            var match = matches[index];
+            var contentStart = match.Index;
+            var contentEnd = index + 1 < matches.Count ? matches[index + 1].Index : normalized.Length;
+            var content = normalized.Substring(contentStart, contentEnd - contentStart).Trim();
+            var heading = normalized.Substring(match.Index, match.Length).Trim();
+            sections.Add(new PolicySectionText(
+                int.Parse(match.Groups[1].Value),
+                heading,
+                pageNumber,
+                content));
+        }
+
+        var firstMatchIndex = matches[0].Index;
+        if (firstMatchIndex > 0)
+        {
+            var preamble = normalized[..firstMatchIndex].Trim();
+            if (preamble.Length > 0)
             {
-                return line;
+                sections.Insert(0, new PolicySectionText(null, "Terms and Conditions", pageNumber, preamble));
             }
         }
 
-        return "Terms and Conditions";
+        return sections;
+    }
+
+    private static void AddSectionChunks(List<PolicyChunkText> chunks, string section, int pageNumber, string content)
+    {
+        var normalized = NormalizeText(content);
+        if (normalized.Length == 0)
+        {
+            return;
+        }
+
+        foreach (var text in SplitWithOverlap(normalized, MaximumChunkLength, ChunkOverlap))
+        {
+            chunks.Add(new PolicyChunkText(section, pageNumber, text));
+        }
     }
 }
 
 public sealed record PolicyChunkText(string Section, int PageNumber, string Content);
+public sealed record PolicySectionText(int? SectionNumber, string Section, int PageNumber, string Content);

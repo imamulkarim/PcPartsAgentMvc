@@ -18,7 +18,9 @@ public sealed record CancellationEligibilityToolResult(
     string? Status,
     DateTimeOffset? OrderDateUtc,
     double? OrderAgeMinutes,
-    string PolicyNote);
+    string PolicyNote,
+    string? PolicySummary = null,
+    string? Citation = null);
 
 public sealed record OrderDraftLineSummary(
     string Sku,

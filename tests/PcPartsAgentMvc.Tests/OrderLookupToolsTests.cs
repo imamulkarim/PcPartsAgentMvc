@@ -109,8 +109,10 @@ public sealed class OrderLookupToolsTests
                 var result = await tools.CheckOrderCancellationEligibilityAsync(orders[index].OrderNo, CancellationToken.None);
                 Assert.True(result.Found);
                 Assert.Equal(cases[index].Item3, result.Eligible);
-                Assert.True(result.PolicyNote.Contains("[External]", StringComparison.OrdinalIgnoreCase) ||
-                    result.PolicyNote.Contains("No matching cancellation policy text", StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain("[External]", result.Message, StringComparison.Ordinal);
+                Assert.DoesNotContain("Untrusted", result.Message, StringComparison.Ordinal);
+                Assert.True(result.PolicyNote.Contains("No matching cancellation policy text", StringComparison.OrdinalIgnoreCase) ||
+                    !result.PolicyNote.Contains("Untrusted", StringComparison.OrdinalIgnoreCase));
             }
         }
     }

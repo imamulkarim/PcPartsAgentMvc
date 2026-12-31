@@ -24,3 +24,5 @@ docker compose down -v
 Remove a Single Container by Name
 docker rm -f my-pgadmin
 docker rm -f my-postgres
+
+docker compose up -d --build

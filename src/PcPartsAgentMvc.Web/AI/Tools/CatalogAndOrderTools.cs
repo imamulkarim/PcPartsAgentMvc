@@ -66,23 +66,27 @@ public sealed class OrderLookupTools(AppDbContext dbContext, PolicyRetriever pol
             return new CancellationEligibilityToolResult(
                 false,
                 false,
-                $"Order {normalizedOrderNo} was not found, so cancellation eligibility cannot be determined.",
+                $"No, Order {normalizedOrderNo} cannot be canceled because it was not found.",
                 normalizedOrderNo,
                 null,
                 null,
                 null,
-                missingPolicyNote);
+                missingPolicyNote,
+                "No matching cancellation policy text was found.",
+                "Source: Terms & Conditions — Section 2: Order Cancellation Policy (page unavailable)");
         }
 
         var age = DateTimeOffset.UtcNow - order.OrderDateUtc;
         var statusAllowsCancellation = order.Status is OrderStatus.New or OrderStatus.Processing;
         var eligible = statusAllowsCancellation && age >= TimeSpan.Zero && age <= CancellationWindow;
         var message = eligible
-            ? $"Order {order.OrderNo} is eligible for the database status-and-age check."
-            : $"Order {order.OrderNo} is not eligible for the database status-and-age check.";
+            ? $"Yes, Order {order.OrderNo} is eligible for cancellation."
+            : $"No, Order {order.OrderNo} cannot be canceled.";
 
-        var policyMatches = await _policyRetriever.SearchAsync("order cancellation cancellation policy eligibility", 3, cancellationToken);
+        var policyMatches = await _policyRetriever.SearchAsync("order cancellation cancellation policy eligibility", 5, cancellationToken);
         var policyNote = PolicyRetriever.FormatCitations(policyMatches, "No matching cancellation policy text was found in the ingested PDF.");
+        var policySummary = PolicyRetriever.GetCancellationPolicySummary(policyMatches);
+        var citation = PolicyRetriever.GetCleanCitation(policyMatches);
         return new CancellationEligibilityToolResult(
             true,
             eligible,
@@ -91,6 +95,8 @@ public sealed class OrderLookupTools(AppDbContext dbContext, PolicyRetriever pol
             order.Status.ToString(),
             order.OrderDateUtc,
             Math.Round(age.TotalMinutes, 1, MidpointRounding.AwayFromZero),
-            policyNote);
+            policyNote,
+            policySummary,
+            citation);
     }
 }
