@@ -12,6 +12,7 @@ using PcPartsAgentMvc.Web.AI.Security;
 using PcPartsAgentMvc.Web.AI.Tools;
 using PcPartsAgentMvc.Web.AI.Workflows;
 using PcPartsAgentMvc.Web.Data;
+using Prometheus;
 
 namespace PcPartsAgentMvc.Web;
 
@@ -101,6 +102,7 @@ public sealed class Program
         builder.Services.AddSingleton<IChatClient>(services =>
             services.GetRequiredService<ChatClient>().AsIChatClient());
 
+        PrometheusAiMetrics.Initialize();
         var app = builder.Build();
 
         if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
@@ -130,11 +132,13 @@ public sealed class Program
 
         app.UseHttpsRedirection();
         app.UseRouting();
+        app.UseHttpMetrics();
         app.UseAuthorization();
         app.MapStaticAssets();
         app.MapControllerRoute(
             name: "default",
             pattern: "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
+        app.MapMetrics("/metrics");
 
         await app.RunAsync();
     }

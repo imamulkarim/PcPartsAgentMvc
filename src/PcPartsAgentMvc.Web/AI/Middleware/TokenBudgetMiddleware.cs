@@ -15,6 +15,7 @@ public sealed class TokenBudgetMiddleware(IConfiguration configuration)
         var current = _sessionUsage.GetOrAdd(sessionKey, 0);
         if (promptTokens > _maxPromptTokens || current + promptTokens > _maxSessionTokens)
         {
+            PrometheusAiMetrics.RecordTokenBudgetRejection();
             return new(false,
                 promptTokens > _maxPromptTokens
                     ? $"This message exceeds the {_maxPromptTokens}-token prompt limit. Please shorten it and try again."
@@ -27,7 +28,9 @@ public sealed class TokenBudgetMiddleware(IConfiguration configuration)
             current = _sessionUsage.GetOrAdd(sessionKey, 0);
             if (current + promptTokens > _maxSessionTokens)
             {
-                return new(false, $"This chat has reached its {_maxSessionTokens}-token session limit. Start a new chat to continue.",
+                PrometheusAiMetrics.RecordTokenBudgetRejection();
+                return new(false,
+                    $"This chat has reached its {_maxSessionTokens}-token session limit. Start a new chat to continue.",
                     new(current, _maxSessionTokens, promptTokens, 0));
             }
             if (_sessionUsage.TryUpdate(sessionKey, current + promptTokens, current))
@@ -55,8 +58,15 @@ public sealed class TokenBudgetMiddleware(IConfiguration configuration)
         }
     }
 
-    public bool FitsOutput(Guid sessionKey, string output) =>
-        _sessionUsage.GetOrAdd(sessionKey, 0) + EstimateTokens(output) <= _maxSessionTokens;
+    public bool FitsOutput(Guid sessionKey, string output)
+    {
+        var fits = _sessionUsage.GetOrAdd(sessionKey, 0) + EstimateTokens(output) <= _maxSessionTokens;
+        if (!fits)
+        {
+            PrometheusAiMetrics.RecordTokenBudgetRejection();
+        }
+        return fits;
+    }
 
     public TokenUsageMetadata GetCurrentUsage(Guid sessionKey) =>
         new(_sessionUsage.GetOrAdd(sessionKey, 0), _maxSessionTokens, 0, 0);

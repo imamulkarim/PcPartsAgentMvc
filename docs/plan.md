@@ -31,5 +31,10 @@
 - [x] Add tests for all intent classifications, token limits, output redaction, refusals, and workflow routing; existing PostgreSQL order-draft tests cover server pricing and explicit confirmation.
 - [x] Acceptance: The complete PostgreSQL-backed suite passes with 35 tests and 0 skipped using the repository runsettings file.
 
+## Slice 5B: Containerization & Prometheus/Grafana Observability
+- [x] Add the multi-stage non-root .NET 10 Dockerfile, exclude local appsettings/runsettings from the image context, and expose `/metrics` with `prometheus-net.AspNetCore` 8.2.1.
+- [x] Add HTTP and AI workflow metrics, Prometheus scraping, Grafana datasource provisioning, and Compose health-gated services with named volumes.
+- [ ] Acceptance: Full `docker compose up` reaches healthy services and Prometheus reports the `web` target UP. Compose config, web image build, and a standalone `/metrics` smoke test passed; full-stack startup was not run.
+
 ## Slice 6: Polish & CV Verification
 - [ ] Finalize `docs/architecture.md` and `docs/decisions.md`, verify zero secrets in Git, run full build/test pass.

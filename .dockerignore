@@ -1,0 +1,11 @@
+.git
+.vs
+**/bin/
+**/obj/
+tests/
+**/*.runsettings
+**/appsettings*.json
+**/*.user
+.env
+.env.*
+docker-compose.yml

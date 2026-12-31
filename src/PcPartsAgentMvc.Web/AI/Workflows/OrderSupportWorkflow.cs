@@ -87,6 +87,7 @@ public sealed class OrderSupportWorkflow(
             sourceTag = "External";
         }
         timer.Stop();
+        PrometheusAiMetrics.RecordWorkflow(intent, toolName, timer.Elapsed);
         var tokenCount = TokenBudgetMiddleware.EstimateTokens(string.Join('\n', conversation.Select(message => message.Text))) +
             TokenBudgetMiddleware.EstimateTokens(response);
         _logging.LogCompleted(intent, toolName, timer.Elapsed, tokenCount);
