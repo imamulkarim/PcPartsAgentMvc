@@ -6,6 +6,7 @@ using OpenAI;
 using OpenAI.Chat;
 using PcPartsAgentMvc.Web.AI;
 using PcPartsAgentMvc.Web.AI.Memory;
+using PcPartsAgentMvc.Web.AI.Rag;
 using PcPartsAgentMvc.Web.AI.Tools;
 using PcPartsAgentMvc.Web.Data;
 
@@ -33,17 +34,22 @@ public sealed class Program
         builder.Services.AddScoped<OrderLookupTools>();
         builder.Services.AddScoped<OrderDraftTools>();
         builder.Services.AddScoped<OrderDraftFunctionBinding>();
+        builder.Services.AddScoped<PolicyPdfIngestor>();
+        builder.Services.AddScoped<PolicyRetriever>();
+        builder.Services.AddScoped<SearchPolicyTool>();
         builder.Services.AddScoped<AIAgent>(services =>
         {
             var orderTools = services.GetRequiredService<OrderLookupTools>();
             var draftTools = services.GetRequiredService<OrderDraftTools>();
             var draftFunctions = services.GetRequiredService<OrderDraftFunctionBinding>();
+            var searchPolicy = services.GetRequiredService<SearchPolicyTool>();
             IList<AITool> functions =
             [
                 AIFunctionFactory.Create(orderTools.GetOrderStatusAsync, "GetOrderStatus", "Look up an order's status, date, customer name, line item count, and server-stored net amount."),
                 AIFunctionFactory.Create(orderTools.CheckOrderCancellationEligibilityAsync, "CheckOrderCancellationEligibility", "Check cancellation against database status and the two-hour order-age rule; report that PDF citations arrive in Slice 4."),
                 AIFunctionFactory.Create(draftTools.PrepareOrderDraftAsync, "PrepareOrderDraft", "Validate a catalog-backed order draft and return server-computed totals and missing fields."),
-                AIFunctionFactory.Create(draftFunctions.ConfirmCreateOrderAsync, "ConfirmCreateOrder", "Commit only after the user explicitly confirms; false cancels the pending draft.")
+                AIFunctionFactory.Create(draftFunctions.ConfirmCreateOrderAsync, "ConfirmCreateOrder", "Commit only after the user explicitly confirms; false cancels the pending draft."),
+                AIFunctionFactory.Create(searchPolicy.SearchPolicyAsync, "SearchPolicy", "Search cited External terms-and-conditions PDF excerpts for cancellation, refund, or delivery questions.")
             ];
 
             return new ChatClientAgent(
@@ -93,6 +99,12 @@ public sealed class Program
             await using var scope = app.Services.CreateAsyncScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await dbContext.Database.MigrateAsync();
+
+            if (builder.Configuration.GetValue<bool>("Rag:IngestPdfOnStartup"))
+            {
+                var ingestor = scope.ServiceProvider.GetRequiredService<PolicyPdfIngestor>();
+                await ingestor.IngestAsync(app.Lifetime.ApplicationStopping);
+            }
 
             if (builder.Configuration.GetValue<bool>("Database:SeedData"))
             {

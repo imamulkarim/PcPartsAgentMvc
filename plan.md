@@ -20,9 +20,9 @@
 - [x] Acceptance: Agent answers order status, checks cancellation eligibility, and requires confirmation to create orders.
 
 ## Slice 4: PDF RAG (`UglyToad.PdfPig` + `pgvector`) & Runtime Skills
-- [ ] Parse `wwwroot/docs/terms-and-conditions.pdf` with `UglyToad.PdfPig`, store embeddings in `pgvector`, and isolate MAF runtime skills under `Storage/maf-skills/`.
-- [ ] Stamp RAG context with `External` source metadata and return section/chunk citations.
-- [ ] Acceptance: Cancellation, refund, and delivery questions return grounded, cited answers.
+- [x] Parse `wwwroot/docs/terms-and-conditions.pdf` with `UglyToad.PdfPig`, store embeddings in `pgvector`, and isolate MAF runtime skills under `Storage/maf-skills/`.
+- [x] Stamp RAG context with `External` source metadata and return section/chunk citations.
+- [x] Acceptance: Cancellation, refund, and delivery questions return grounded, cited answers.
 
 ## Slice 5: Multi-Step Workflow, Middleware & Security Hardening
 - [ ] Implement `OrderSupportWorkflow` (classify -> policy/order/draft branch -> guard).

@@ -229,12 +229,22 @@ namespace PcPartsAgentMvc.Web.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("ChunkIndex")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<Vector>("Embedding")
                         .HasColumnType("vector(384)");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PdfHash")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Section")
                         .IsRequired()
@@ -245,6 +255,9 @@ namespace PcPartsAgentMvc.Web.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PdfHash", "ChunkIndex")
+                        .IsUnique();
 
                     b.ToTable("PolicyChunks");
                 });

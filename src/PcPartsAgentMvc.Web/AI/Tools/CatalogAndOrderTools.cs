@@ -2,14 +2,15 @@
 using Microsoft.EntityFrameworkCore;
 using PcPartsAgentMvc.Web.Data;
 using PcPartsAgentMvc.Web.Domain;
+using PcPartsAgentMvc.Web.AI.Rag;
 
 namespace PcPartsAgentMvc.Web.AI.Tools;
 
-public sealed class OrderLookupTools(AppDbContext dbContext)
+public sealed class OrderLookupTools(AppDbContext dbContext, PolicyRetriever policyRetriever)
 {
-    private const string PolicyNote = "PDF terms-and-conditions retrieval and citations will be attached in Slice 4.";
     private static readonly TimeSpan CancellationWindow = TimeSpan.FromHours(2);
     private readonly AppDbContext _dbContext = dbContext;
+    private readonly PolicyRetriever _policyRetriever = policyRetriever;
 
     [Description("Look up an existing order and return its status, date, customer name, line item count, and server-stored net amount. Do not invent order data.")]
     public async Task<OrderStatusToolResult> GetOrderStatusAsync(
@@ -60,6 +61,8 @@ public sealed class OrderLookupTools(AppDbContext dbContext)
 
         if (order is null)
         {
+            var missingMatches = await _policyRetriever.SearchAsync("order cancellation cancellation policy", 3, cancellationToken);
+            var missingPolicyNote = PolicyRetriever.FormatCitations(missingMatches, "No matching cancellation policy text was found.");
             return new CancellationEligibilityToolResult(
                 false,
                 false,
@@ -68,7 +71,7 @@ public sealed class OrderLookupTools(AppDbContext dbContext)
                 null,
                 null,
                 null,
-                PolicyNote);
+                missingPolicyNote);
         }
 
         var age = DateTimeOffset.UtcNow - order.OrderDateUtc;
@@ -78,6 +81,8 @@ public sealed class OrderLookupTools(AppDbContext dbContext)
             ? $"Order {order.OrderNo} is eligible for the database status-and-age check."
             : $"Order {order.OrderNo} is not eligible for the database status-and-age check.";
 
+        var policyMatches = await _policyRetriever.SearchAsync("order cancellation cancellation policy eligibility", 3, cancellationToken);
+        var policyNote = PolicyRetriever.FormatCitations(policyMatches, "No matching cancellation policy text was found in the ingested PDF.");
         return new CancellationEligibilityToolResult(
             true,
             eligible,
@@ -86,6 +91,6 @@ public sealed class OrderLookupTools(AppDbContext dbContext)
             order.Status.ToString(),
             order.OrderDateUtc,
             Math.Round(age.TotalMinutes, 1, MidpointRounding.AwayFromZero),
-            PolicyNote);
+            policyNote);
     }
 }

@@ -172,11 +172,14 @@ public sealed class ChatController(
 
         try
         {
+            var sourceTag = responseText.ToString().Contains("[External]", StringComparison.OrdinalIgnoreCase)
+                ? "External"
+                : "Internal";
             var assistantTurn = await _historyStore.AppendTurnAsync(
                 request.SessionId,
                 "assistant",
                 responseText.ToString(),
-                "Internal",
+                sourceTag,
                 cancellationToken);
             var pendingDraft = await _draftTools.GetPendingOrderDraftAsync(session.SessionKey, cancellationToken);
             await WriteEventAsync("draft", pendingDraft, cancellationToken);

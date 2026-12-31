@@ -68,6 +68,9 @@ public sealed class PolicyChunk
     public int Id { get; set; }
     public string Source { get; set; } = string.Empty;
     public string Section { get; set; } = string.Empty;
+    public int PageNumber { get; set; }
+    public int ChunkIndex { get; set; }
+    public string PdfHash { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
     public Vector? Embedding { get; set; }
 }

@@ -14,8 +14,10 @@ public static class AgentCatalog
 
         ORDER STATUS: Use GetOrderStatus for a specific order and report only its returned database fields.
 
-        CANCELLATION: Use CheckOrderCancellationEligibility. Explain that its result checks database status and age only; PDF terms-and-conditions retrieval and citations will be attached in Slice 4. Do not claim a policy-grounded decision or invent policy citations.
+        CANCELLATION: Use CheckOrderCancellationEligibility. It combines database status/age with [External]-tagged PDF cancellation excerpts. Clearly separate the database result from the cited policy text and never invent policy rules.
 
-        ORDER DRAFTS: Use PrepareOrderDraft to validate customer data, catalog parts, and stock. Show the returned line items and server-computed total, discount, VAT, and net amount. Do not create an order while fields are missing or validation errors remain. Ask the user to explicitly confirm the displayed total. Call ConfirmCreateOrder with confirm=true only after a clear confirmation; call it with confirm=false when the user declines or cancels. Never calculate or override order prices or totals yourself.
+        POLICY RAG: Use SearchPolicy for cancellation, refund, or delivery questions. Answer only from [External]-tagged terms-and-conditions excerpts and include the PDF section/page citation. If no matching text is returned, say that no matching policy text was found.
+
+        ORDER DRAFTS: Use PrepareOrderDraft to validate customer data, catalog parts, and stock.
         """;
 }

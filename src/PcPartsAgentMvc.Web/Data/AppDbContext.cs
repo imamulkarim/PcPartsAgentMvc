@@ -53,6 +53,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(turn => turn.SourceTag).HasMaxLength(32).HasDefaultValue("Internal");
             entity.HasOne(turn => turn.ChatSession).WithMany(session => session.Turns).HasForeignKey(turn => turn.ChatSessionId);
         });
-        modelBuilder.Entity<PolicyChunk>(entity => entity.Property(chunk => chunk.Embedding).HasColumnType("vector(384)"));
+        modelBuilder.Entity<PolicyChunk>(entity =>
+        {
+            entity.Property(chunk => chunk.Embedding).HasColumnType("vector(384)");
+            entity.HasIndex(chunk => new { chunk.PdfHash, chunk.ChunkIndex }).IsUnique();
+        });
     }
 }

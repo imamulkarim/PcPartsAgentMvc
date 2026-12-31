@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PcPartsAgentMvc.Web.AI.Rag;
 using PcPartsAgentMvc.Web.AI.Tools;
 using PcPartsAgentMvc.Web.Domain;
 
@@ -53,7 +54,7 @@ public sealed class OrderLookupToolsTests
             context.Orders.Add(order);
             await context.SaveChangesAsync();
 
-            var tools = new OrderLookupTools(context);
+            var tools = new OrderLookupTools(context, new PolicyRetriever(context));
             var found = await tools.GetOrderStatusAsync(order.OrderNo.ToLowerInvariant(), CancellationToken.None);
             var missing = await tools.GetOrderStatusAsync("ORD-DOES-NOT-EXIST", CancellationToken.None);
 
@@ -101,14 +102,15 @@ public sealed class OrderLookupToolsTests
             }).ToArray();
             context.Orders.AddRange(orders);
             await context.SaveChangesAsync();
-            var tools = new OrderLookupTools(context);
+            var tools = new OrderLookupTools(context, new PolicyRetriever(context));
 
             for (var index = 0; index < cases.Length; index++)
             {
                 var result = await tools.CheckOrderCancellationEligibilityAsync(orders[index].OrderNo, CancellationToken.None);
                 Assert.True(result.Found);
                 Assert.Equal(cases[index].Item3, result.Eligible);
-                Assert.Contains("Slice 4", result.PolicyNote);
+                Assert.True(result.PolicyNote.Contains("[External]", StringComparison.OrdinalIgnoreCase) ||
+                    result.PolicyNote.Contains("No matching cancellation policy text", StringComparison.OrdinalIgnoreCase));
             }
         }
     }
