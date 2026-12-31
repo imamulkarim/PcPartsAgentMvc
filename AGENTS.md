@@ -51,6 +51,7 @@ Canonical ASCII tree lives in `docs/architecture.md`. Place new files strictly b
 - Stamp RAG-injected messages with `External` source metadata to prevent feedback loops; validate/sanitize all LLM output before rendering[cite: 1].
 - Keep session state (`active_session.json` / state bag) separate from message transcripts (`chat_history/{guid}.json` / DB turns)[cite: 1].
 - Do not add CRUD UI for `Items` or a standalone Create Order page.
+- Domain scope lock: The runtime MAF agent and any generated MAF runtime skills MUST ONLY answer questions about PcPartsAgentMvc (seeded computer parts, orders/order details, order status, cancellation eligibility, two-step order drafts, and `terms-and-conditions.pdf` policy). Politely decline and redirect off-topic requests (general trivia, coding help, unrelated news, etc.).
 
 ## Reference Docs
 - Roadmap & slices: `docs/plan.md`

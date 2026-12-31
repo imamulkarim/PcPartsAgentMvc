@@ -1,36 +1,120 @@
-namespace PcPartsAgentMvc.Web
+using System.ClientModel;
+using Microsoft.Agents.AI;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using OpenAI;
+using OpenAI.Chat;
+using PcPartsAgentMvc.Web.AI;
+using PcPartsAgentMvc.Web.AI.Memory;
+using PcPartsAgentMvc.Web.AI.Tools;
+using PcPartsAgentMvc.Web.Data;
+
+namespace PcPartsAgentMvc.Web;
+
+public sealed class Program
 {
-    public class Program
+    public static async Task Main(string[] args)
     {
-        public static void Main(string[] args)
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddControllersWithViews();
+
+        var connectionString = builder.Configuration.GetConnectionString("Default");
+        if (string.IsNullOrWhiteSpace(connectionString))
         {
-            var builder = WebApplication.CreateBuilder(args);
+            throw new InvalidOperationException("A PostgreSQL connection string named 'Default' must be configured in user or environment settings.");
+        }
 
-            // Add services to the container.
-            builder.Services.AddControllersWithViews();
+        builder.Services.AddDbContext<AppDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsql => npgsql.UseVector()));
+        builder.Services.AddScoped<OrderRepository>();
+        builder.Services.AddScoped<ChatHistoryStore>();
+        builder.Services.AddScoped<ChatSessionContext>();
+        builder.Services.AddScoped<OrderLookupTools>();
+        builder.Services.AddScoped<OrderDraftTools>();
+        builder.Services.AddScoped<OrderDraftFunctionBinding>();
+        builder.Services.AddScoped<AIAgent>(services =>
+        {
+            var orderTools = services.GetRequiredService<OrderLookupTools>();
+            var draftTools = services.GetRequiredService<OrderDraftTools>();
+            var draftFunctions = services.GetRequiredService<OrderDraftFunctionBinding>();
+            IList<AITool> functions =
+            [
+                AIFunctionFactory.Create(orderTools.GetOrderStatusAsync, "GetOrderStatus", "Look up an order's status, date, customer name, line item count, and server-stored net amount."),
+                AIFunctionFactory.Create(orderTools.CheckOrderCancellationEligibilityAsync, "CheckOrderCancellationEligibility", "Check cancellation against database status and the two-hour order-age rule; report that PDF citations arrive in Slice 4."),
+                AIFunctionFactory.Create(draftTools.PrepareOrderDraftAsync, "PrepareOrderDraft", "Validate a catalog-backed order draft and return server-computed totals and missing fields."),
+                AIFunctionFactory.Create(draftFunctions.ConfirmCreateOrderAsync, "ConfirmCreateOrder", "Commit only after the user explicitly confirms; false cancels the pending draft.")
+            ];
 
-            var app = builder.Build();
-
-            // Configure the HTTP request pipeline.
-            if (!app.Environment.IsDevelopment())
+            return new ChatClientAgent(
+                services.GetRequiredService<IChatClient>(),
+                AgentCatalog.Name,
+                AgentCatalog.DomainScopeInstructions,
+                AgentCatalog.Description,
+                functions,
+                services.GetRequiredService<ILoggerFactory>(),
+                services);
+        });
+        builder.Services.AddScoped<DatabaseSeeder>();
+        builder.Services.AddSingleton<OpenAIClient>(services =>
+        {
+            var configuration = services.GetRequiredService<IConfiguration>();
+            if (!Uri.TryCreate(configuration["Ai:Endpoint"], UriKind.Absolute, out var endpoint))
             {
-                app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-                app.UseHsts();
+                throw new InvalidOperationException("Configure Ai:Endpoint as an absolute OpenAI-compatible endpoint.");
             }
 
-            app.UseHttpsRedirection();
-            app.UseRouting();
+            var modelId = configuration["Ai:ModelId"];
+            if (string.IsNullOrWhiteSpace(modelId))
+            {
+                throw new InvalidOperationException("Configure Ai:ModelId for the OpenAI-compatible endpoint.");
+            }
 
-            app.UseAuthorization();
+            var apiKey = configuration["Ai:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                throw new InvalidOperationException("Configure Ai:ApiKey through user secrets or environment settings.");
+            }
 
-            app.MapStaticAssets();
-            app.MapControllerRoute(
-                name: "default",
-                pattern: "{controller=Home}/{action=Index}/{id?}")
-                .WithStaticAssets();
+            return new OpenAIClient(new ApiKeyCredential(apiKey), new OpenAIClientOptions { Endpoint = endpoint });
+        });
+        builder.Services.AddSingleton<ChatClient>(services =>
+        {
+            var modelId = services.GetRequiredService<IConfiguration>()["Ai:ModelId"]!;
+            return services.GetRequiredService<OpenAIClient>().GetChatClient(modelId);
+        });
+        builder.Services.AddSingleton<IChatClient>(services =>
+            services.GetRequiredService<ChatClient>().AsIChatClient());
 
-            app.Run();
+        var app = builder.Build();
+
+        if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await dbContext.Database.MigrateAsync();
+
+            if (builder.Configuration.GetValue<bool>("Database:SeedData"))
+            {
+                var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+                await seeder.SeedAsync(app.Lifetime.ApplicationStopping);
+            }
         }
+
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseExceptionHandler("/Home/Error");
+            app.UseHsts();
+        }
+
+        app.UseHttpsRedirection();
+        app.UseRouting();
+        app.UseAuthorization();
+        app.MapStaticAssets();
+        app.MapControllerRoute(
+            name: "default",
+            pattern: "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
+
+        await app.RunAsync();
     }
 }

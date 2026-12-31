@@ -1,0 +1,28 @@
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    container_name: my-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tonmoy
+      POSTGRES_PASSWORD: abc@123
+      POSTGRES_DB: pcpart_database
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: my-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: adminpassword
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

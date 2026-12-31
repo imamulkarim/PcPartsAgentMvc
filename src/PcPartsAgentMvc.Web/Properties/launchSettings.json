@@ -16,7 +16,8 @@
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7229;http://localhost:5267",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "CHAT_HISTORY_TEST_CONNECTION": "Host=localhost;Port=5432;Database=pcpart_test_database;Username=tonmoy;Password=abc@123"
       }
     }
   }

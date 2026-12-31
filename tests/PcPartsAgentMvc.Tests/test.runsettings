@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <CHAT_HISTORY_TEST_CONNECTION>Host=localhost;Port=5432;Database=pcpart_test_database;Username=tonmoy;Password=abc@123</CHAT_HISTORY_TEST_CONNECTION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

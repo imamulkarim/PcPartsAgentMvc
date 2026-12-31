@@ -1,8 +1,67 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model PcPartsAgentMvc.Web.Models.HomeSummaryVm
+@{
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">Operations overview</p>
+        <h1>Good morning</h1>
+    </div>
+    <div class="heading-actions">
+        <span class="sync-state"><span class="status-dot"></span>Live data</span>
+    </div>
 </div>
+
+<div class="bento-grid top-bento">
+    <section class="bento-card summary-card" aria-labelledby="summary-heading">
+        <div class="card-heading">
+            <div>
+                <p class="eyebrow">Order workspace</p>
+                <h2 id="summary-heading">Order Status Summary</h2>
+            </div>
+            <span class="metric-period">Current</span>
+        </div>
+
+        <div class="summary-panels">
+            <article class="summary-panel blue">
+                <span class="panel-icon" aria-hidden="true">&#9679;</span>
+                <div><strong class="tabular">@Model.NewCount</strong><span>New</span><small>Awaiting review</small></div>
+            </article>
+            <article class="summary-panel amber">
+                <span class="panel-icon" aria-hidden="true">&#9881;</span>
+                <div><strong class="tabular">@Model.ProcessingCount</strong><span>Processing</span><small>Being prepared</small></div>
+            </article>
+            <article class="summary-panel purple">
+                <span class="panel-icon" aria-hidden="true">&#10148;</span>
+                <div><strong class="tabular">@Model.DeliveringCount</strong><span>Delivering</span><small>In transit</small></div>
+            </article>
+            <article class="summary-panel emerald">
+                <span class="panel-icon" aria-hidden="true">&#10003;</span>
+                <div><strong class="tabular">@Model.CompleteCount</strong><span>Complete</span><small>Fulfilled</small></div>
+            </article>
+            <article class="summary-panel slate">
+                <span class="panel-icon" aria-hidden="true">&#9638;</span>
+                <div><strong class="tabular">@Model.TotalCount</strong><span>Total Orders</span><small>All statuses</small></div>
+            </article>
+        </div>
+    </section>
+
+    <aside class="bento-card policy-card" aria-labelledby="policy-heading">
+        <div class="policy-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6 2h9l4 4v16H6zm9 2v4h4M9 11h7M9 15h7M9 19h5" /></svg>
+        </div>
+        <div>
+            <p class="eyebrow">Company Policies</p>
+            <h2 id="policy-heading">Terms &amp; Conditions PDF</h2>
+            <p>Cancellation, returns, and delivery SLA (effective 2026)</p>
+        </div>
+        <a class="document-button" href="/docs/terms-and-conditions.pdf" target="_blank" rel="noopener">View Document (PDF) ↗</a>
+    </aside>
+</div>
+
+<partial name="~/Views/Chat/_ChatDock.cshtml" />
+
+@section Scripts {
+    <script src="~/js/chat-dock.js" asp-append-version="true"></script>
+}

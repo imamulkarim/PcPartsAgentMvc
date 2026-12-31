@@ -1,25 +1,24 @@
 using Microsoft.AspNetCore.Mvc;
+using PcPartsAgentMvc.Web.Data;
+using PcPartsAgentMvc.Web.Domain;
 using PcPartsAgentMvc.Web.Models;
-using System.Diagnostics;
 
-namespace PcPartsAgentMvc.Web.Controllers
+namespace PcPartsAgentMvc.Web.Controllers;
+
+public sealed class HomeController(OrderRepository orders) : Controller
 {
-    public class HomeController : Controller
+    private readonly OrderRepository _orders = orders;
+
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        public IActionResult Index()
-        {
-            return View();
-        }
+        var counts = await _orders.GetStatusSummaryAsync(cancellationToken);
+        var model = new HomeSummaryVm(
+            counts[OrderStatus.New],
+            counts[OrderStatus.Processing],
+            counts[OrderStatus.Delivering],
+            counts[OrderStatus.Complete]);
 
-        public IActionResult Privacy()
-        {
-            return View();
-        }
-
-        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
-        {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-        }
+        return View(model);
     }
 }

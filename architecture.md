@@ -27,7 +27,7 @@ PcPartsAgentMvc/
 └── tests/PcPartsAgentMvc.Tests/
 
 ## AI & Middleware Pipeline
-- UI: ASP.NET Core MVC (`net10.0`) — Home (status summary + PDF link in new tab), Items (read-only), Orders (details + status dropdown), bottom Chat dock with left session history.
+- UI: ASP.NET Core MVC (`net10.0`) — Home (status summary + PDF link in new tab), Items (read-only), Orders (details + status dropdown), bottom Chat dock (`Views/Chat/_ChatDock.cshtml`) with left session history and 4 prompt-suggestion buttons that pre-fill the input box.
 - AI Pipeline: `IChatClient` (FreeLLMAPI config) -> MAF `AIAgent` + `OrderSupportWorkflow` -> C# tools (`GetOrderStatus`, `CheckOrderCancellationEligibility`, `PrepareOrderDraft`, `ConfirmCreateOrder`).
 - Middleware Order: `AgentLoggingMiddleware` -> `TokenBudgetMiddleware` -> `OutputGuardMiddleware`.
 - RAG: `UglyToad.PdfPig` chunks `wwwroot/docs/terms-and-conditions.pdf` -> `SmartComponents.LocalEmbeddings` -> PostgreSQL `pgvector` -> stamped `External` with citations.

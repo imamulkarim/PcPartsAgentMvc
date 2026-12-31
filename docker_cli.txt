@@ -1,0 +1,26 @@
+1. Run docker compose up -d
+2. Open http://localhost:8080 in your browser and log in with admin@example.com and adminpassword.
+3. Click Add New Server, give it a name, and under the Connection tab enter:
+	• Host name/address: db (the Docker Compose service name)
+	• Port: 5432
+	• Username: tonmoy
+	• Password: abc@123
+
+Enable pgvector inside your pcpart_database (either via the pgAdmin Query Tool or via CLI):
+docker exec -it my-postgres psql -U tonmoy -d pcpart_database -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
+Verify it is active:
+SELECT * FROM pg_extension WHERE extname = 'vector';
+
+
+Keep your database data (Remove containers & network only):
+docker compose down
+
+
+Wipe everything (Remove containers, network, AND the pgdata volume):
+docker compose down -v
+
+
+Remove a Single Container by Name
+docker rm -f my-pgadmin
+docker rm -f my-postgres

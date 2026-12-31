@@ -1,0 +1,47 @@
+@using PcPartsAgentMvc.Web.Domain
+@model PcPartsAgentMvc.Web.Models.OrderDetailsVm
+@{
+    ViewData["Title"] = $"Order {Model.OrderNo}";
+    var statusClass = Model.Status.ToString().ToLowerInvariant();
+}
+
+<div class="list-page">
+    <div class="list-header">
+        <div><p class="eyebrow">Order details</p><h1>@Model.OrderNo</h1></div>
+        <a class="header-action" asp-action="Index">← Back to orders</a>
+    </div>
+
+    <section class="bento-card details-card">
+        <div class="card-heading">
+            <div><p class="eyebrow">Customer</p><h2>@Model.CustomerName</h2><small>@Model.CustomerEmail</small></div>
+            <span class="status-badge @statusClass">@Model.Status</span>
+        </div>
+
+        <div class="details-grid">
+            <div class="details-stat"><span>Total</span><strong>@Model.TotalAmount.ToString("C")</strong></div>
+            <div class="details-stat"><span>Discount</span><strong>@Model.DiscountAmount.ToString("C")</strong></div>
+            <div class="details-stat"><span>VAT</span><strong>@Model.VatAmount.ToString("C")</strong></div>
+            <div class="details-stat"><span>Net</span><strong>@Model.NetAmount.ToString("C")</strong></div>
+        </div>
+
+        <div class="table-wrap">
+            <table class="saas-table">
+                <thead><tr><th>Item</th><th>SKU</th><th class="numeric">Qty</th><th class="numeric">Unit Price</th><th class="numeric">Line Total</th></tr></thead>
+                <tbody>
+                @foreach (var detail in Model.Details)
+                {
+                    <tr><td><span class="item-name">@detail.ItemNameSnapshot</span></td><td><span class="sku">@detail.SkuSnapshot</span></td><td class="numeric-right">@detail.Quantity</td><td class="numeric-right">@detail.UnitPriceSnapshot.ToString("C")</td><td class="numeric-right">@detail.LineTotal.ToString("C")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <form class="status-form mt-4" asp-action="UpdateStatus" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <label for="status">Status</label>
+            <select id="status" name="status" class="form-select" asp-items="Html.GetEnumSelectList<OrderStatus>()"></select>
+            <button type="submit">Update status</button>
+        </form>
+    </section>
+</div>

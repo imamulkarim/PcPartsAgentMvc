@@ -1,0 +1,43 @@
+<section class="bento-card chat-workspace" data-chat-dock aria-labelledby="chat-heading">
+    <aside class="chat-history" aria-label="Chat history">
+        <div class="history-heading">
+            <h2>Chat History</h2>
+            <button type="button" class="new-chat-button" data-new-chat><span>+</span> New Chat</button>
+        </div>
+        <div class="history-list" data-session-list aria-live="polite"></div>
+        <p class="chat-history-status" data-history-status role="status"></p>
+    </aside>
+
+    <div class="chat-main">
+        <header class="chat-header">
+            <div>
+                <p class="eyebrow">PcPartsAgentMvc</p>
+                <h2 id="chat-heading">AI Support Agent — PcPartsAgentMvc</h2>
+            </div>
+            <span class="agent-status"><span class="status-dot"></span>Online</span>
+        </header>
+
+        <div class="chat-area" data-chat-area role="log" aria-live="polite" aria-relevant="additions text">
+            <div class="welcome-bubble" data-welcome>
+                <span class="agent-avatar" aria-hidden="true">AI</span>
+                <p>Welcome! I can help with order statuses, cancellations, order drafts, and company policies.</p>
+            </div>
+        </div>
+
+        <div class="chat-compose">
+            <div class="prompt-chips" aria-label="Prompt suggestions">
+                <button type="button" data-prompt="Give me the status of Order: ORD-2026-0001">Give me the status of Order: ORD-2026-0001</button>
+                <button type="button" data-prompt="Can I cancel Order: ORD-2026-0001?">Can I cancel Order: ORD-2026-0001?</button>
+                <button type="button" data-prompt="I want to create a new order">I want to create a new order</button>
+                <button type="button" data-prompt="What is your refund and delivery policy?">What is your refund and delivery policy?</button>
+            </div>
+            <form class="prompt-bar" data-chat-form>
+                <input data-chat-prompt type="text" maxlength="4000" placeholder="Ask about an order or policy..." aria-label="Chat prompt" autocomplete="off" />
+                <button type="submit" class="send-button" aria-label="Send prompt">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l13 2-13 2z" /></svg>
+                </button>
+            </form>
+            <p class="chat-status" data-chat-status role="status" aria-live="polite">Order creation requires explicit confirmation of the server-computed total.</p>
+        </div>
+    </div>
+</section>

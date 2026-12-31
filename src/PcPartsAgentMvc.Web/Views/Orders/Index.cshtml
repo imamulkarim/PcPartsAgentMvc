@@ -1,0 +1,33 @@
+@model PcPartsAgentMvc.Web.Models.OrdersIndexVm
+@{
+    ViewData["Title"] = "Orders";
+}
+
+<div class="list-page">
+    <div class="list-header">
+        <div><p class="eyebrow">Fulfillment</p><h1>Orders</h1></div>
+        <span class="header-action">@Model.Orders.Count total orders</span>
+    </div>
+
+    <section class="bento-card list-card" aria-label="Orders list">
+        <div class="table-wrap">
+            <table class="saas-table">
+                <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="numeric">Net</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var order in Model.Orders)
+                {
+                    var statusClass = order.Status.ToString().ToLowerInvariant();
+                    <tr>
+                        <td><span class="order-id">@order.OrderNo</span></td>
+                        <td><span class="item-name">@order.CustomerName</span></td>
+                        <td class="tabular-nums">@order.OrderDateUtc.ToString("yyyy-MM-dd")</td>
+                        <td><span class="status-badge @statusClass">@order.Status</span></td>
+                        <td class="numeric-right">@order.NetAmount.ToString("C")</td>
+                        <td><a class="details-link" asp-action="Details" asp-route-id="@order.Id">View details →</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
