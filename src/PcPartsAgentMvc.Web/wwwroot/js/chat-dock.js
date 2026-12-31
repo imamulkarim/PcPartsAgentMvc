@@ -9,6 +9,7 @@
     const promptInput = dock.querySelector("[data-chat-prompt]");
     const chatStatus = dock.querySelector("[data-chat-status]");
     const newChatButton = dock.querySelector("[data-new-chat]");
+    const tokenUsage = dock.querySelector("[data-token-usage]");
     const activeSessionStorageKey = "pcparts-chat-active-session";
     let activeSessionId = null;
     let isSending = false;
@@ -27,6 +28,10 @@
         chatStatus.textContent = message;
     }
 
+    function scrollTranscriptToBottom() {
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
     function makeTurn(role, content) {
         const wrapper = document.createElement("div");
         wrapper.className = `chat-message ${role === "user" ? "user" : "assistant"}`;
@@ -43,7 +48,7 @@
         bubble.textContent = content;
         wrapper.append(bubble);
         chatArea.append(wrapper);
-        chatArea.scrollTop = chatArea.scrollHeight;
+        scrollTranscriptToBottom();
         return bubble;
     }
 
@@ -104,7 +109,10 @@
         chatArea.replaceChildren();
         if (turns.length === 0) showWelcome();
         else for (const turn of turns) makeTurn(turn.role, turn.content);
+        scrollTranscriptToBottom();
 
+        const usage = await requestJson(`/chat/sessions/${sessionId}/usage`);
+        tokenUsage.textContent = `Tokens: ${usage.usedTokens} / ${usage.maxTokens}`;
         const draftResponse = await fetch(`/chat/sessions/${sessionId}/draft`);
         if (draftResponse.status === 204) {
             renderPendingDraft(null);
@@ -229,7 +237,7 @@
         actions.append(cancel);
         card.append(actions);
         chatArea.append(card);
-        chatArea.scrollTop = chatArea.scrollHeight;
+        scrollTranscriptToBottom();
     }
 
     async function performDraftAction(action, button) {
@@ -266,7 +274,7 @@
         }
     }
 
-    function consumeEvent(block, onDelta, onDraft) {
+    function consumeEvent(block, onDelta, onDraft, onUsage) {
         let eventName = "message";
         const data = [];
         for (const line of block.split("\n")) {
@@ -278,10 +286,11 @@
         const payload = JSON.parse(data.join("\n"));
         if (eventName === "message" && typeof payload.delta === "string") onDelta(payload.delta);
         else if (eventName === "draft") onDraft(payload);
+        else if (eventName === "usage") onUsage(payload);
         else if (eventName === "error") throw new Error(payload.message || "The support agent failed.");
     }
 
-    async function streamResponse(response, onDelta, onDraft) {
+    async function streamResponse(response, onDelta, onDraft, onUsage) {
         if (!response.body) throw new Error("Streaming is not supported by this browser.");
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -291,7 +300,7 @@
             buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
             let separator;
             while ((separator = buffer.indexOf("\n\n")) >= 0) {
-                consumeEvent(buffer.slice(0, separator), onDelta, onDraft);
+                consumeEvent(buffer.slice(0, separator), onDelta, onDraft, onUsage);
                 buffer = buffer.slice(separator + 2);
             }
             if (done) break;
@@ -324,7 +333,10 @@
             await streamResponse(response, delta => {
                 if (!assistantBubble) assistantBubble = makeTurn("assistant", "");
                 assistantBubble.textContent += delta;
-            }, renderPendingDraft);
+                scrollTranscriptToBottom();
+            }, renderPendingDraft, usage => {
+                tokenUsage.textContent = `Tokens: ${usage.usedTokens} / ${usage.maxTokens}`;
+            });
             const currentSessionId = activeSessionId;
             await loadSessions(currentSessionId);
             setChatStatus("Support agent response received.");

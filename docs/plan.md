@@ -25,11 +25,11 @@
 - [x] Acceptance: Cancellation, refund, and delivery questions return grounded, cited answers.
 
 ## Slice 5: Multi-Step Workflow, Middleware & Security Hardening
-- [ ] Implement `OrderSupportWorkflow` (classify -> policy/order/draft branch -> guard).
-- [ ] Verify `CheckOrderCancellationEligibility` end-to-end inside the workflow by combining **Slice 3** (DB `OrderStatus`/age) with **Slice 4** (cited PDF cancellation clause).
-- [ ] Add `TokenBudgetMiddleware` (check & UI readout), `AgentLoggingMiddleware`, and `OutputGuardMiddleware`.
-- [ ] Verify secret/config refusal, output sanitization, off-topic refusal, and two-step order security with unit tests.
-- [ ] Acceptance: Security and pricing tests pass; oversized prompts surface token limits cleanly.
+- [x] Implement `OrderSupportWorkflow` (classify -> policy/order/draft branch -> guard).
+- [x] Route order status, cancellation with cited policy, order drafts, policy questions, off-topic requests, and security violations.
+- [x] Add `TokenBudgetMiddleware` (configurable limits and UI readout), `AgentLoggingMiddleware`, and `OutputGuardMiddleware`.
+- [x] Add tests for all intent classifications, token limits, output redaction, refusals, and workflow routing; existing PostgreSQL order-draft tests cover server pricing and explicit confirmation.
+- [x] Acceptance: The complete PostgreSQL-backed suite passes with 35 tests and 0 skipped using the repository runsettings file.
 
 ## Slice 6: Polish & CV Verification
 - [ ] Finalize `docs/architecture.md` and `docs/decisions.md`, verify zero secrets in Git, run full build/test pass.

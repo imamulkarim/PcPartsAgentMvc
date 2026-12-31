@@ -1,11 +1,11 @@
-using System.Text;
 using System.Text.Json;
-using Microsoft.Agents.AI;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using PcPartsAgentMvc.Web.AI.Memory;
+using PcPartsAgentMvc.Web.AI.Middleware;
 using PcPartsAgentMvc.Web.AI.Tools;
+using PcPartsAgentMvc.Web.AI.Workflows;
 using PcPartsAgentMvc.Web.Domain;
 using PcPartsAgentMvc.Web.Models;
 
@@ -15,14 +15,16 @@ namespace PcPartsAgentMvc.Web.Controllers;
 [Route("chat")]
 public sealed class ChatController(
     ChatHistoryStore historyStore,
-    AIAgent agent,
+    OrderSupportWorkflow workflow,
+    TokenBudgetMiddleware tokenBudget,
     ChatSessionContext sessionContext,
     OrderDraftTools draftTools,
     ILogger<ChatController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ChatHistoryStore _historyStore = historyStore;
-    private readonly AIAgent _agent = agent;
+    private readonly OrderSupportWorkflow _workflow = workflow;
+    private readonly TokenBudgetMiddleware _tokenBudget = tokenBudget;
     private readonly ChatSessionContext _sessionContext = sessionContext;
     private readonly OrderDraftTools _draftTools = draftTools;
     private readonly ILogger<ChatController> _logger = logger;
@@ -44,6 +46,18 @@ public sealed class ChatController(
 
         var turns = await _historyStore.GetTurnsAsync(id, cancellationToken);
         return Ok(turns.Select(ToViewModel).ToArray());
+    }
+
+    [HttpGet("sessions/{id:int}/usage")]
+    public async Task<IActionResult> GetTokenUsage(int id, CancellationToken cancellationToken)
+    {
+        var session = await _historyStore.GetSessionAsync(id, cancellationToken);
+        if (session is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(_tokenBudget.GetCurrentUsage(session.SessionKey));
     }
 
     [HttpGet("sessions/{id:int}/draft")]
@@ -128,66 +142,76 @@ public sealed class ChatController(
             return;
         }
 
+        Response.StatusCode = StatusCodes.Status200OK;
+        Response.ContentType = "text/event-stream; charset=utf-8";
+        Response.Headers.CacheControl = "no-cache";
+        Response.Headers.Append("X-Accel-Buffering", "no");
         await _historyStore.AppendTurnAsync(request.SessionId, "user", request.Content, "User", cancellationToken);
         var turns = await _historyStore.GetTurnsAsync(request.SessionId, cancellationToken);
         var messages = turns.Select(turn => new ChatMessage(
             string.Equals(turn.Role, "user", StringComparison.OrdinalIgnoreCase) ? ChatRole.User : ChatRole.Assistant,
             turn.Content)).ToArray();
+        var completeInput = string.Join('\n', messages.Select(message => message.Text));
+        var budget = _tokenBudget.TryBegin(session.SessionKey, completeInput);
+        var responseText = budget.Allowed ? string.Empty : budget.Message;
+        var sourceTag = "Internal";
+        OrderSupportResult? workflowResult = null;
 
-        Response.StatusCode = StatusCodes.Status200OK;
-        Response.ContentType = "text/event-stream; charset=utf-8";
-        Response.Headers.CacheControl = "no-cache";
-        Response.Headers.Append("X-Accel-Buffering", "no");
-
-        var responseText = new StringBuilder();
-        try
+        if (budget.Allowed)
         {
-            await foreach (var update in _agent.RunStreamingAsync(messages, cancellationToken: cancellationToken))
+            try
             {
-                if (string.IsNullOrEmpty(update.Text))
-                {
-                    continue;
-                }
-
-                responseText.Append(update.Text);
-                await WriteEventAsync("message", new { delta = update.Text }, cancellationToken);
+                workflowResult = await _workflow.ExecuteAsync(request.Content, messages, cancellationToken);
+                responseText = workflowResult.Text;
+                sourceTag = workflowResult.SourceTag;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                _logger.LogError("The support workflow failed for chat session {ChatSessionId}.", session.Id);
+                responseText = "The support agent is temporarily unavailable. Please try again.";
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+
+        if (string.IsNullOrWhiteSpace(responseText))
         {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "The MAF agent failed while answering chat session {ChatSessionId}.", session.Id);
-            await WriteEventAsync("error", new { message = "The support agent is temporarily unavailable. Please try again." }, cancellationToken);
-            return;
+            responseText = "The support agent did not return a response. Please try again.";
         }
 
-        if (responseText.Length == 0)
+        var usage = budget.Usage;
+        if (budget.Allowed)
         {
-            await WriteEventAsync("error", new { message = "The support agent did not return a response. Please try again." }, cancellationToken);
-            return;
+            if (_tokenBudget.FitsOutput(session.SessionKey, responseText))
+            {
+                usage = _tokenBudget.AddOutput(session.SessionKey, responseText, budget.Usage.PromptTokens);
+            }
+            else
+            {
+                responseText = "This chat has reached its token limit. Start a new chat to continue.";
+                sourceTag = "Internal";
+            }
         }
 
+        await WriteTextAsEventsAsync(responseText, cancellationToken);
         try
         {
-            var sourceTag = responseText.ToString().Contains("[External]", StringComparison.OrdinalIgnoreCase)
-                ? "External"
-                : "Internal";
             var assistantTurn = await _historyStore.AppendTurnAsync(
                 request.SessionId,
                 "assistant",
-                responseText.ToString(),
+                responseText,
                 sourceTag,
                 cancellationToken);
             var pendingDraft = await _draftTools.GetPendingOrderDraftAsync(session.SessionKey, cancellationToken);
             await WriteEventAsync("draft", pendingDraft, cancellationToken);
+            await WriteEventAsync("usage", usage, cancellationToken);
             await WriteEventAsync("complete", new { done = true, turnId = assistantTurn.Id }, cancellationToken);
         }
-        catch (DbUpdateException exception)
+        catch (DbUpdateException)
         {
-            _logger.LogError(exception, "Could not persist the MAF response for chat session {ChatSessionId}.", session.Id);
+            _logger.LogError("Could not persist the support response for chat session {ChatSessionId}.", session.Id);
             await WriteEventAsync("error", new { message = "The response could not be saved. Reload the chat before continuing." }, cancellationToken);
         }
     }
@@ -201,6 +225,15 @@ public sealed class ChatController(
         }
 
         return session;
+    }
+
+    private async Task WriteTextAsEventsAsync(string text, CancellationToken cancellationToken)
+    {
+        const int chunkLength = 120;
+        for (var offset = 0; offset < text.Length; offset += chunkLength)
+        {
+            await WriteEventAsync("message", new { delta = text.Substring(offset, Math.Min(chunkLength, text.Length - offset)) }, cancellationToken);
+        }
     }
 
     private async Task WriteEventAsync<T>(string eventName, T payload, CancellationToken cancellationToken)

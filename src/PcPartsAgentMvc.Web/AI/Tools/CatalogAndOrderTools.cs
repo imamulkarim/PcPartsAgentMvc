@@ -46,7 +46,7 @@ public sealed class OrderLookupTools(AppDbContext dbContext, PolicyRetriever pol
                 order.NetAmount);
     }
 
-    [Description("Check cancellation eligibility using only the order status and age: New or Processing orders no older than two hours may be eligible; Delivering and Complete orders are ineligible. Always state that PDF policy citations are added in Slice 4.")]
+    [Description("Check cancellation eligibility using order status and age: New or Processing orders no older than two hours may be eligible; Delivering and Complete orders are ineligible. Include relevant cited External cancellation policy excerpts when available.")]
     public async Task<CancellationEligibilityToolResult> CheckOrderCancellationEligibilityAsync(
         [Description("The order number to check.")] string orderNo,
         CancellationToken cancellationToken)

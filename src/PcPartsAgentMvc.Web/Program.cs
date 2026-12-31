@@ -6,8 +6,11 @@ using OpenAI;
 using OpenAI.Chat;
 using PcPartsAgentMvc.Web.AI;
 using PcPartsAgentMvc.Web.AI.Memory;
+using PcPartsAgentMvc.Web.AI.Middleware;
 using PcPartsAgentMvc.Web.AI.Rag;
+using PcPartsAgentMvc.Web.AI.Security;
 using PcPartsAgentMvc.Web.AI.Tools;
+using PcPartsAgentMvc.Web.AI.Workflows;
 using PcPartsAgentMvc.Web.Data;
 
 namespace PcPartsAgentMvc.Web;
@@ -34,6 +37,12 @@ public sealed class Program
         builder.Services.AddScoped<OrderLookupTools>();
         builder.Services.AddScoped<OrderDraftTools>();
         builder.Services.AddScoped<OrderDraftFunctionBinding>();
+        builder.Services.AddSingleton<TokenBudgetMiddleware>();
+        builder.Services.AddSingleton<PromptSecurityGuard>();
+        builder.Services.AddScoped<AgentLoggingMiddleware>();
+        builder.Services.AddScoped<OutputGuardMiddleware>();
+        builder.Services.AddScoped<IAgentResponseRunner, MafAgentResponseRunner>();
+        builder.Services.AddScoped<OrderSupportWorkflow>();
         builder.Services.AddScoped<PolicyPdfIngestor>();
         builder.Services.AddScoped<PolicyRetriever>();
         builder.Services.AddScoped<SearchPolicyTool>();
@@ -46,7 +55,7 @@ public sealed class Program
             IList<AITool> functions =
             [
                 AIFunctionFactory.Create(orderTools.GetOrderStatusAsync, "GetOrderStatus", "Look up an order's status, date, customer name, line item count, and server-stored net amount."),
-                AIFunctionFactory.Create(orderTools.CheckOrderCancellationEligibilityAsync, "CheckOrderCancellationEligibility", "Check cancellation against database status and the two-hour order-age rule; report that PDF citations arrive in Slice 4."),
+                AIFunctionFactory.Create(orderTools.CheckOrderCancellationEligibilityAsync, "CheckOrderCancellationEligibility", "Check cancellation against database status and order age, and include cited External policy excerpts when available."),
                 AIFunctionFactory.Create(draftTools.PrepareOrderDraftAsync, "PrepareOrderDraft", "Validate a catalog-backed order draft and return server-computed totals and missing fields."),
                 AIFunctionFactory.Create(draftFunctions.ConfirmCreateOrderAsync, "ConfirmCreateOrder", "Commit only after the user explicitly confirms; false cancels the pending draft."),
                 AIFunctionFactory.Create(searchPolicy.SearchPolicyAsync, "SearchPolicy", "Search cited External terms-and-conditions PDF excerpts for cancellation, refund, or delivery questions.")
